@@ -1,0 +1,61 @@
+import { useEffect } from 'react';
+import { View } from 'react-native';
+import Animated, {
+  Easing,
+  cancelAnimation,
+  useAnimatedProps,
+  useSharedValue,
+  withRepeat,
+  withTiming,
+} from 'react-native-reanimated';
+import Svg, { Path } from 'react-native-svg';
+import { useTheme } from '../ui';
+
+const AnimatedPath = Animated.createAnimatedComponent(Path);
+
+// A flat line with one pulse, 70 × 32. The highlight travels along it.
+const TRACE = 'M2 16H23C27 16 28 6 32 6C37 6 36 27 41 27C45 27 45 16 49 16H68';
+const LENGTH = 92;
+const DASH = 26;
+
+export function Trace() {
+  const t = useTheme();
+  const travel = useSharedValue(0);
+  useEffect(() => {
+    travel.value = withRepeat(
+      withTiming(1, { duration: 1100, easing: Easing.inOut(Easing.cubic) }),
+      -1,
+    );
+    return () => cancelAnimation(travel);
+  }, [travel]);
+  const props = useAnimatedProps(() => ({
+    strokeDashoffset: DASH - travel.value * (LENGTH + DASH),
+  }));
+  return (
+    <View
+      accessibilityLabel="Loading more stocks"
+      style={{ height: 68, alignItems: 'center', paddingTop: 18 }}
+    >
+      <Svg width={70} height={32} viewBox="0 0 70 32">
+        <Path
+          d={TRACE}
+          fill="none"
+          stroke={t.dark ? '#303C37' : '#DFE7E2'}
+          strokeWidth={2.7}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <AnimatedPath
+          d={TRACE}
+          fill="none"
+          stroke={t.dark ? '#78DCB4' : '#007954'}
+          strokeWidth={2.7}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeDasharray={[DASH, LENGTH + DASH]}
+          animatedProps={props}
+        />
+      </Svg>
+    </View>
+  );
+}
