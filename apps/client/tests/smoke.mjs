@@ -164,13 +164,22 @@ try {
   await saved;
   await byLabel('Remove from Watchlist').waitFor();
   await byLabel('Back to Markets').click();
+  await page.getByRole('button', { name: /^Apple, .+, in watchlist$/ }).waitFor();
   await text('Watchlist').click();
   await text('Apple').waitFor();
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.setViewportSize({ width: 320, height: 690 });
   await shot('watch');
   await page.getByLabel(/Change period/).click();
+  const sinceHistory = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return (
+      url.pathname === '/v1/stocks/AAPL/history' && url.searchParams.has('since') && response.ok()
+    );
+  });
   await text('Since added').click();
+  await sinceHistory;
+  await page.getByRole('button', { name: /^Apple, .+%$/ }).waitFor();
   await shot('since');
   await page.reload();
   await text('Watchlist').click();
