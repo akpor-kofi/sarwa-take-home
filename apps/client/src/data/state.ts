@@ -32,7 +32,6 @@ export const useStore = create<State>((set, get) => ({
   toggle: (stock) => void ledger.toggle(stock),
   refresh: () => {
     if (get().status === 'offline') feed.start();
-    for (const symbol of selected.keys()) if (!get().quotes[symbol]) requestStock(symbol);
     void fetchPage(false);
     ledger.resume();
   },
@@ -99,7 +98,6 @@ const feed = new Feed(merge, (status) => {
   if (last === status) return;
   set({ status });
   if (status === 'online') {
-    for (const symbol of selected.keys()) if (!get().quotes[symbol]) requestStock(symbol);
     ledger.resume();
     if (last === 'offline' || (!get().stocks.length && !get().loading)) void fetchPage(false);
     void refreshFavourites();
@@ -115,19 +113,15 @@ function subscribe() {
   feed.subscribe([...selected.keys(), ...names, ...get().watchlist.map((w) => w.symbol)]);
 }
 
-function requestStock(symbol: string) {
-  void api
-    .stock(symbol)
-    .then((item) => merge([item]))
-    .catch(() => {
-      // A connection error is also reported by the feed. Unknown symbols stay unavailable.
-    });
+export async function fetchStock(symbol: string) {
+  const stock = await api.stock(symbol);
+  merge([stock]);
+  return stock;
 }
 
 export function observe(symbol: string) {
   selected.set(symbol, (selected.get(symbol) ?? 0) + 1);
   subscribe();
-  if (!get().quotes[symbol]) requestStock(symbol);
   return () => {
     const count = selected.get(symbol) ?? 1;
     if (count > 1) selected.set(symbol, count - 1);

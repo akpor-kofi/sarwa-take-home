@@ -25,7 +25,10 @@ const server = createServer(async (req, res) => {
     res.writeHead(204).end();
     return;
   }
-  const file = resolve(root, '.' + (path === '/' ? '/index.html' : decodeURIComponent(path)));
+  const file = resolve(
+    root,
+    '.' + (path === '/' || path.startsWith('/stocks/') ? '/index.html' : decodeURIComponent(path)),
+  );
   try {
     if (!file.startsWith(root + sep)) throw Error();
     const body = await readFile(file);
@@ -50,8 +53,59 @@ const shot = async (name) => {
   if (process.env.SCREENSHOTS)
     await page.screenshot({ path: resolve(process.env.SCREENSHOTS, name + '.png') });
 };
+async function checkLoading() {
+  const detail = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    colorScheme: 'light',
+  });
+  detail.setDefaultTimeout(10000);
+  detail.on('pageerror', (error) => errors.push(error.message));
+  const quote = Promise.withResolvers();
+  const history = Promise.withResolvers();
+  await detail.routeWebSocket('**/v1/stream', (socket) => socket.onMessage(() => {}));
+  await detail.route('**/v1/stocks**', async (route) => {
+    const url = new URL(route.request().url());
+    if (!url.pathname.endsWith('/history')) await quote.promise;
+    if (url.searchParams.get('period') === '1M') await history.promise;
+    await route.continue();
+  });
+  const capture = async (name) => {
+    if (!process.env.SCREENSHOTS) return;
+    for (const colorScheme of ['light', 'dark']) {
+      await detail.emulateMedia({ colorScheme });
+      await detail.waitForTimeout(350);
+      await detail.screenshot({
+        path: resolve(process.env.SCREENSHOTS, name + '-' + colorScheme + '.png'),
+      });
+    }
+  };
+  try {
+    await detail.goto('http://127.0.0.1:' + server.address().port + '/stocks/AAPL');
+    await detail.getByLabel('Loading stock details').waitFor();
+    const picker = detail.getByLabel('Past month', { exact: true });
+    const anchor = await picker.boundingBox();
+    await capture('first-open');
+    quote.resolve();
+    await detail.getByText('Apple Inc.', { exact: true }).waitFor();
+    await picker.click();
+    await detail.getByLabel('Loading price history').waitFor();
+    assert.ok(await detail.getByText('Day range', { exact: true }).isVisible());
+    await capture('period');
+    history.resolve();
+    await detail.getByLabel('Historical prices').waitFor();
+    assert.deepEqual(await picker.boundingBox(), anchor);
+    await detail.getByLabel('Today', { exact: true }).click();
+    await picker.click();
+    assert.equal(await detail.getByLabel('Loading price history').count(), 0);
+  } finally {
+    quote.resolve();
+    history.resolve();
+    await detail.close();
+  }
+}
 page.setDefaultTimeout(12000);
 try {
+  await checkLoading();
   await page.goto('http://127.0.0.1:' + server.address().port);
   await text('Apple').waitFor();
   await page.evaluate(() => document.fonts.ready);

@@ -33,7 +33,7 @@ import { useConnecting, useMarket, usePreference, useWatchStocks, type Stock } f
 import { useTheme } from '../ui';
 import { EmptyWatchlist } from './Empty';
 import { Row, Skeletons } from './Row';
-import { Trace } from './Trace';
+import { Trace } from '../ui/Trace';
 import { styles, GUTTER, TITLE_SIZE } from './styles';
 import { breadth } from './format';
 

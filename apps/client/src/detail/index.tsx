@@ -7,6 +7,7 @@ import Animated, { LinearTransition, ZoomIn, useReducedMotion } from 'react-nati
 import { useConnecting, useHistory, useMarket, useStock } from '../data';
 import type { Period, Point, Stock } from '../data/types';
 import { AnimatedPrice, Logo, useTheme } from '../ui';
+import { HistoryLoading, QuoteLoading, Placeholder } from './Loading';
 import { Chart } from './Chart';
 import { changeLabel, money, periods, position } from './measurements';
 
@@ -14,9 +15,9 @@ export default function Detail() {
   const params = useLocalSearchParams<{ symbol: string }>();
   const symbol = /^[A-Za-z0-9.-]{1,12}$/.test(params.symbol) ? params.symbol.toUpperCase() : '';
   const router = useRouter();
-  const stock = useStock(symbol);
+  const { stock, loading, retry } = useStock(symbol);
   const connecting = useConnecting();
-  const { watchlist, toggle, error, loading, refresh } = useMarket();
+  const { watchlist, toggle } = useMarket();
   const saved = watchlist.some((item) => item.symbol === symbol);
   const t = useTheme();
   const insets = useSafeAreaInsets();
@@ -38,38 +39,41 @@ export default function Detail() {
           maxFontSizeMultiplier={1.3}
           style={{ color: t.ink, fontFamily: bold, fontSize: 17, letterSpacing: -0.4 }}
         >
-          {connecting ? 'Connecting…' : symbol}
+          {connecting && stock ? 'Connecting…' : symbol}
         </Text>
-        <Pressable
-          disabled={!stock}
-          accessibilityRole="button"
-          accessibilityState={{ selected: saved }}
-          accessibilityLabel={saved ? 'Remove from Watchlist' : 'Add to Watchlist'}
-          style={styles.action}
-          onPress={() => stock && toggle(stock)}
-        >
-          <Animated.View
-            key={String(saved)}
-            entering={reduced || !saved ? undefined : ZoomIn.duration(210)}
+        {!stock ? (
+          <View style={styles.action}>{loading && <Placeholder width={21} height={21} />}</View>
+        ) : (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ selected: saved }}
+            accessibilityLabel={saved ? 'Remove from Watchlist' : 'Add to Watchlist'}
+            style={styles.action}
+            onPress={() => toggle(stock)}
           >
-            <Star
-              size={23}
-              strokeWidth={1.8}
-              color={saved ? '#D99B27' : t.ink}
-              fill={saved ? '#D99B27' : 'transparent'}
-            />
-          </Animated.View>
-        </Pressable>
+            <Animated.View
+              key={String(saved)}
+              entering={reduced || !saved ? undefined : ZoomIn.duration(210)}
+            >
+              <Star
+                size={23}
+                strokeWidth={1.8}
+                color={saved ? '#D99B27' : t.ink}
+                fill={saved ? '#D99B27' : 'transparent'}
+              />
+            </Animated.View>
+          </Pressable>
+        )}
       </View>
-      {stock ? (
+      {stock || loading ? (
         <ScrollView contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 28) }}>
           <Quote key={symbol} stock={stock} />
           <DayRange stock={stock} />
         </ScrollView>
       ) : (
-        <Pressable onPress={refresh} disabled={loading} style={styles.notice}>
+        <Pressable onPress={retry} disabled={!symbol} style={styles.notice}>
           <Text style={{ color: t.muted }}>
-            {loading ? 'Loading…' : (error ?? 'Stock unavailable') + ' · Retry'}
+            {symbol ? 'Stock unavailable · Retry' : 'Stock unavailable'}
           </Text>
         </Pressable>
       )}
@@ -77,48 +81,64 @@ export default function Detail() {
   );
 }
 
-function Quote({ stock }: { stock: Stock }) {
+function Quote({ stock }: { stock?: Stock }) {
   const t = useTheme();
   const [period, setPeriod] = useState<Period>('1D');
   const [picked, setPicked] = useState<Point | null>(null);
-  const { points, baselineMinor, loading, error, refresh } = useHistory(stock.symbol, period);
-  const price = picked?.priceMinor ?? stock.priceMinor;
-  const baseline = period === '1D' ? stock.previousCloseMinor : points.length ? baselineMinor : 0;
+  const { points, baselineMinor, loading, error, refresh } = useHistory(
+    stock?.symbol ?? '',
+    period,
+  );
+  const price = picked?.priceMinor ?? stock?.priceMinor ?? 0;
+  const baseline =
+    period === '1D' ? (stock?.previousCloseMinor ?? 0) : points.length ? baselineMinor : 0;
   const color =
     price === baseline || !baseline ? t.muted : price > baseline ? t.positive : t.negative;
   const { width } = useWindowDimensions();
   const headline = money(price);
+  const waitingForReturn = !stock || (loading && period !== '1D');
+  const hasChart = points.length > 0 || (period === '1D' && !!stock?.sparkline.length);
   const reduced = useReducedMotion();
   return (
     <>
       <View style={styles.info}>
-        <View style={styles.company}>
-          <Logo symbol={stock.symbol} size={32} />
-          <Text numberOfLines={1} style={[styles.name, { color: t.ink }]}>
-            {stock.symbol === 'AAPL' ? 'Apple Inc.' : stock.name}
-          </Text>
-        </View>
-        <View style={{ marginTop: 8, marginLeft: -2 }}>
-          <AnimatedPrice
-            text={headline}
-            animate={!picked}
-            maxFontSizeMultiplier={1.15}
-            style={{
-              fontSize: Math.min(49, (width - 44) / (0.76 * headline.length)),
-              lineHeight: 61,
-              fontFamily: bold,
-              letterSpacing: -2.1,
-              color: t.ink,
-            }}
-          />
-        </View>
-        <View style={styles.performance}>
-          <Text
-            maxFontSizeMultiplier={1.3}
-            style={{ fontFamily: bold, fontSize: 16, letterSpacing: -0.3, color }}
-          >
-            {changeLabel(price, baseline)}
-          </Text>
+        {!stock ? (
+          <QuoteLoading />
+        ) : (
+          <>
+            <View style={styles.company}>
+              <Logo symbol={stock.symbol} size={32} />
+              <Text numberOfLines={1} style={[styles.name, { color: t.ink }]}>
+                {stock.symbol === 'AAPL' ? 'Apple Inc.' : stock.name}
+              </Text>
+            </View>
+            <View style={{ marginTop: 8, marginLeft: -2 }}>
+              <AnimatedPrice
+                text={headline}
+                animate={!picked}
+                maxFontSizeMultiplier={1.15}
+                style={{
+                  fontSize: Math.min(49, (width - 44) / (0.76 * headline.length)),
+                  lineHeight: 61,
+                  fontFamily: bold,
+                  letterSpacing: -2.1,
+                  color: t.ink,
+                }}
+              />
+            </View>
+          </>
+        )}
+        <View style={[styles.performance, waitingForReturn && styles.pendingReturn]}>
+          {waitingForReturn ? (
+            <Placeholder width={126} height={14} />
+          ) : (
+            <Text
+              maxFontSizeMultiplier={1.3}
+              style={{ fontFamily: bold, fontSize: 16, letterSpacing: -0.3, color }}
+            >
+              {changeLabel(price, baseline)}
+            </Text>
+          )}
           <Text
             maxFontSizeMultiplier={1.3}
             style={{ fontFamily: regular, fontSize: 15, color: t.muted }}
@@ -127,7 +147,7 @@ function Quote({ stock }: { stock: Stock }) {
           </Text>
         </View>
       </View>
-      {points.length || (period === '1D' && stock.sparkline.length) ? (
+      {stock && hasChart ? (
         <Chart
           key={period}
           points={points}
@@ -136,16 +156,11 @@ function Quote({ stock }: { stock: Stock }) {
           baseline={baseline}
           onSelect={setPicked}
         />
+      ) : !stock || loading ? (
+        <HistoryLoading />
       ) : (
-        <Pressable
-          accessibilityRole="button"
-          style={styles.notice}
-          disabled={loading}
-          onPress={refresh}
-        >
-          <Text style={{ color: t.muted }}>
-            {loading ? 'Loading history…' : (error ?? 'No history available') + ' · Retry'}
-          </Text>
+        <Pressable accessibilityRole="button" style={styles.notice} onPress={refresh}>
+          <Text style={{ color: t.muted }}>{(error ?? 'No history available') + ' · Retry'}</Text>
         </Pressable>
       )}
       <View style={styles.periods}>
@@ -192,10 +207,10 @@ function Quote({ stock }: { stock: Stock }) {
   );
 }
 
-function DayRange({ stock: s }: { stock: Stock }) {
+function DayRange({ stock: s }: { stock?: Stock }) {
   const t = useTheme();
   const color =
-    s.priceMinor === s.previousCloseMinor
+    !s || s.priceMinor === s.previousCloseMinor
       ? t.muted
       : s.priceMinor > s.previousCloseMinor
         ? t.positive
@@ -214,15 +229,21 @@ function DayRange({ stock: s }: { stock: Stock }) {
         Day range
       </Text>
       <View style={[styles.row, { marginTop: 12 }]}>
-        {[s.lowMinor, s.highMinor].map((v, i) => (
-          <Text
-            key={i}
-            maxFontSizeMultiplier={1.3}
-            style={{ color: t.ink, fontFamily: medium, fontSize: 15, lineHeight: 24 }}
-          >
-            {money(v)}
-          </Text>
-        ))}
+        {[s?.lowMinor, s?.highMinor].map((v, i) =>
+          v === undefined ? (
+            <View key={i} style={{ height: 24, justifyContent: 'center' }}>
+              <Placeholder width={59} height={13} />
+            </View>
+          ) : (
+            <Text
+              key={i}
+              maxFontSizeMultiplier={1.3}
+              style={{ color: t.ink, fontFamily: medium, fontSize: 15, lineHeight: 24 }}
+            >
+              {money(v)}
+            </Text>
+          ),
+        )}
       </View>
       <View
         style={{
@@ -232,19 +253,21 @@ function DayRange({ stock: s }: { stock: Stock }) {
           backgroundColor: t.dark ? '#222B27' : '#F0F3F0',
         }}
       >
-        <View
-          style={{
-            height: 4,
-            width: `${position(s.priceMinor, s.lowMinor, s.highMinor) * 100}%`,
-            borderRadius: 2,
-            backgroundColor: color,
-          }}
-        >
-          <View style={[styles.marker, { backgroundColor: color, borderColor: t.bg }]} />
-        </View>
+        {s && (
+          <View
+            style={{
+              height: 4,
+              width: `${position(s.priceMinor, s.lowMinor, s.highMinor) * 100}%`,
+              borderRadius: 2,
+              backgroundColor: color,
+            }}
+          >
+            <View style={[styles.marker, { backgroundColor: color, borderColor: t.bg }]} />
+          </View>
+        )}
       </View>
       <View style={[styles.row, { marginTop: 27 }]}>
-        {[s.openMinor, s.previousCloseMinor].map((v, i) => (
+        {[s?.openMinor, s?.previousCloseMinor].map((v, i) => (
           <View key={i} style={{ alignItems: i ? 'flex-end' : 'flex-start' }}>
             <Text
               maxFontSizeMultiplier={1.3}
@@ -252,12 +275,18 @@ function DayRange({ stock: s }: { stock: Stock }) {
             >
               {i ? 'Previous close' : 'Open'}
             </Text>
-            <Text
-              maxFontSizeMultiplier={1.3}
-              style={{ color: t.ink, fontFamily: medium, fontSize: 17, lineHeight: 26 }}
-            >
-              {money(v)}
-            </Text>
+            {v === undefined ? (
+              <View style={{ height: 26, justifyContent: 'center' }}>
+                <Placeholder width={69} height={15} />
+              </View>
+            ) : (
+              <Text
+                maxFontSizeMultiplier={1.3}
+                style={{ color: t.ink, fontFamily: medium, fontSize: 17, lineHeight: 26 }}
+              >
+                {money(v)}
+              </Text>
+            )}
           </View>
         ))}
       </View>
@@ -286,6 +315,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     columnGap: 12,
     minHeight: 26,
+  },
+  pendingReturn: {
+    columnGap: 14,
+    left: 1,
+    top: 4,
   },
   notice: { height: 280, justifyContent: 'center', alignItems: 'center' },
   periods: {

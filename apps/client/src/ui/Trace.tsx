@@ -5,11 +5,12 @@ import Animated, {
   cancelAnimation,
   useAnimatedProps,
   useSharedValue,
+  useReducedMotion,
   withRepeat,
   withTiming,
 } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
-import { useTheme } from '../ui';
+import { useTheme } from './theme';
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
@@ -18,22 +19,29 @@ const TRACE = 'M2 16H23C27 16 28 6 32 6C37 6 36 27 41 27C45 27 45 16 49 16H68';
 const LENGTH = 92;
 const DASH = 26;
 
-export function Trace() {
+export function Trace({ label = 'Loading more stocks' }: { label?: string }) {
+  const reduced = useReducedMotion();
   const t = useTheme();
   const travel = useSharedValue(0);
   useEffect(() => {
+    if (reduced) {
+      travel.value = 0.5;
+      return;
+    }
     travel.value = withRepeat(
       withTiming(1, { duration: 1100, easing: Easing.inOut(Easing.cubic) }),
       -1,
     );
     return () => cancelAnimation(travel);
-  }, [travel]);
+  }, [travel, reduced]);
   const props = useAnimatedProps(() => ({
     strokeDashoffset: DASH - travel.value * (LENGTH + DASH),
   }));
   return (
     <View
-      accessibilityLabel="Loading more stocks"
+      accessible
+      accessibilityLabel={label}
+      accessibilityState={{ busy: true }}
       style={{ height: 68, alignItems: 'center', paddingTop: 18 }}
     >
       <Svg width={70} height={32} viewBox="0 0 70 32">

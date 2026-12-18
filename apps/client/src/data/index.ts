@@ -1,7 +1,9 @@
+import { useQuery } from '@tanstack/react-query';
+import { client } from './query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import * as storage from './storage';
-import { observe, start, useStore } from './state';
+import { fetchStock, observe, start, useStore } from './state';
 import type { Market } from './types';
 
 export * from './types';
@@ -23,7 +25,22 @@ export function useStock(symbol: string) {
   useEffect(() => {
     if (symbol) return observe(symbol);
   }, [symbol]);
-  return useQuote(symbol);
+  const stock = useQuote(symbol);
+  const query = useQuery(
+    {
+      queryKey: ['stock', symbol],
+      queryFn: () => fetchStock(symbol),
+      enabled: !!symbol && !stock,
+      retry: false,
+      networkMode: 'always',
+    },
+    client,
+  );
+  return {
+    stock,
+    loading: !!symbol && !stock && query.isPending,
+    retry: () => void query.refetch(),
+  };
 }
 
 export function useQuote(symbol: string) {

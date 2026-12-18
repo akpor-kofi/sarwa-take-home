@@ -1,12 +1,12 @@
+import { client } from './query';
 import { useEffect, useState } from 'react';
-import { QueryClient, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { withQuote } from './series';
 import { history } from './api';
 import { useStore } from './state';
 import * as storage from './storage';
 import type { History, Period } from './types';
 
-const client = new QueryClient();
 const budget = 10 * 1024 * 1024;
 let writes = Promise.resolve();
 type File = { key: string; bytes: number };
