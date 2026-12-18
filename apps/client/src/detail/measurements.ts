@@ -1,4 +1,4 @@
-import { money } from '../ui/money';
+import { money } from '@/shared/format/money';
 import type { Period, Point } from '../data/types';
 
 export { money };

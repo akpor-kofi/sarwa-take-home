@@ -10,7 +10,7 @@
     "ios": "expo run:ios",
     "typecheck": "tsc --noEmit",
     "lint": "eslint app src",
-    "test": "tsx --test tests/*.test.ts src/*/*.test.ts"
+    "test": "tsx --test 'src/**/*.test.ts'"
   },
   "dependencies": {
     "@expo-google-fonts/inter": "0.4.3",

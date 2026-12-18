@@ -12,7 +12,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { Star } from 'lucide-react-native';
-import { useTheme } from '../ui';
+import { useTheme } from '@/shared/ui';
 
 const SESSION =
   'M2 52L10 48L17 55L25 44L32 49L40 38L47 45L55 41L62 47L70 34L78 40L85 30L93 37L101 33L108 41L116 28L124 35L131 24L139 31L147 26L154 34L162 20L170 27L177 17L185 25L193 19L200 23L208 14L215 18L221 12';

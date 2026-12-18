@@ -1,6 +1,6 @@
 import { View } from 'react-native';
-import { useTheme } from '../ui';
-import { Trace } from '../ui/Trace';
+import { useTheme } from '@/shared/ui';
+import { Trace } from '@/shared/ui/Trace';
 
 export function Placeholder({ width, height }: { width: number; height: number }) {
   const theme = useTheme();

@@ -11,7 +11,7 @@ import Animated, {
 import Svg, { Circle, Defs, LinearGradient, Line, Path, Rect, Stop } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
 import type { Period, Point } from '../data/types';
-import { useTheme } from '../ui';
+import { useTheme } from '@/shared/ui';
 import { chartLayout, dateLabel, money, tickLabels } from './measurements';
 
 const LivePath = Animated.createAnimatedComponent(Path);

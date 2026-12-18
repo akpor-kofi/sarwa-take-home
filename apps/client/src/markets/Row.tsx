@@ -9,8 +9,9 @@ import Animated, {
 } from 'react-native-reanimated';
 import { Star } from 'lucide-react-native';
 import { useHistory, useQuote, type Stock, type WatchItem } from '../data';
-import { AnimatedPrice, Logo, Sparkline, useTheme } from '../ui';
-import { money, percent } from './format';
+import { AnimatedPrice, Logo, Sparkline, useTheme } from '@/shared/ui';
+import { money } from '@/shared/format/money';
+import { percent } from '@/features/markets/model/format';
 
 export const ROW = 75;
 

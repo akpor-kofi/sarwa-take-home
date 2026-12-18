@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { LinearTransition, ZoomIn, useReducedMotion } from 'react-native-reanimated';
 import { useConnecting, useHistory, useMarket, useStock } from '../data';
 import type { Period, Point, Stock } from '../data/types';
-import { AnimatedPrice, Logo, useTheme } from '../ui';
+import { AnimatedPrice, Logo, useTheme } from '@/shared/ui';
 import { HistoryLoading, QuoteLoading, Placeholder } from './Loading';
 import { Chart } from './Chart';
 import { changeLabel, money, periods, position } from './measurements';

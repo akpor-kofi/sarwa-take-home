@@ -9,7 +9,7 @@ import {
   Inter_600SemiBold,
   Inter_700Bold,
 } from '@expo-google-fonts/inter';
-import { useTheme } from '../src/ui';
+import { useTheme } from '@/shared/ui';
 
 export default function Layout() {
   const theme = useTheme();

@@ -30,12 +30,12 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowLeft, Check, ChevronDown, ChevronUp, Search, X } from 'lucide-react-native';
 import { useConnecting, useMarket, usePreference, useWatchStocks, type Stock } from '../data';
-import { useTheme } from '../ui';
+import { useTheme } from '@/shared/ui';
 import { EmptyWatchlist } from './Empty';
 import { Row, Skeletons } from './Row';
-import { Trace } from '../ui/Trace';
+import { Trace } from '@/shared/ui/Trace';
 import { styles, GUTTER, TITLE_SIZE } from './styles';
-import { breadth } from './format';
+import { breadth } from '@/features/markets/model/format';
 
 type Tab = 'all' | 'watchlist';
 type WatchPeriod = 'today' | 'since';

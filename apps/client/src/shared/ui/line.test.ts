@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { linePath } from '../src/ui/line';
+import { linePath } from './line';
 
 test('missing and flat sparklines have no artificial movement', () => {
   assert.equal(linePath([], 73, 36), '');

@@ -1,4 +1,3 @@
-export { money } from '../ui/money';
 export function percent(nowMinor: number, baseMinor: number) {
   if (baseMinor <= 0) return '—';
   const digits = Math.abs(((nowMinor - baseMinor) / baseMinor) * 100).toFixed(2);
