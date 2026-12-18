@@ -1,7 +1,8 @@
 /// <reference types="node" />
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { changeLabel, chartLayout, dateLabel, money, position, tickLabels } from './measurements';
+import { money } from '@/shared/format/money';
+import { changeLabel, chartLayout, dateLabel, position, tickLabels } from './measurements';
 
 test('headline, historical change, and zero baseline use minor units', () => {
   assert.equal(money(123456), '$1,234.56');

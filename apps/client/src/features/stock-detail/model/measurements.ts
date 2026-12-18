@@ -1,7 +1,6 @@
 import { money } from '@/shared/format/money';
 import type { Period, Point } from '@/shared/data/types';
 
-export { money };
 export const periods: Record<Period, string> = {
   '1D': 'Today',
   '1W': 'Past week',

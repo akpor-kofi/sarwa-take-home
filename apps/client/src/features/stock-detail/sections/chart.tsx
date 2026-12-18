@@ -12,7 +12,8 @@ import Svg, { Circle, Defs, LinearGradient, Line, Path, Rect, Stop } from 'react
 import * as Haptics from 'expo-haptics';
 import type { Period, Point } from '@/shared/data/types';
 import { useTheme } from '@/shared/ui';
-import { chartLayout, dateLabel, money, tickLabels } from './measurements';
+import { money } from '@/shared/format/money';
+import { chartLayout, dateLabel, tickLabels } from '../model/measurements';
 
 const LivePath = Animated.createAnimatedComponent(Path);
 const LiveDot = Animated.createAnimatedComponent(Circle);
