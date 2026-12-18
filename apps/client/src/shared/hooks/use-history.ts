@@ -1,11 +1,11 @@
-import { client } from './query';
+import { client } from '../data/query';
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { withQuote } from './series';
-import { history } from './api';
-import { useStore } from './state';
-import * as storage from './storage';
-import type { History, Period } from './types';
+import { withQuote } from '../data/series';
+import { history } from '../data/api';
+import { useStore } from '../data/state';
+import * as storage from '../data/storage';
+import type { History, Period } from '../data/types';
 
 const budget = 10 * 1024 * 1024;
 let writes = Promise.resolve();

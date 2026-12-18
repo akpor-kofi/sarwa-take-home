@@ -8,7 +8,9 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { Star } from 'lucide-react-native';
-import { useHistory, useQuote, type Stock, type WatchItem } from '../data';
+import { useHistory } from '@/shared/hooks/use-history';
+import { useQuote } from '@/shared/hooks/use-market';
+import type { Stock, WatchItem } from '@/shared/data/types';
 import { AnimatedPrice, Logo, Sparkline, useTheme } from '@/shared/ui';
 import { money } from '@/shared/format/money';
 import { percent } from '@/features/markets/model/format';

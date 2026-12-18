@@ -1,5 +1,5 @@
 import { money } from '@/shared/format/money';
-import type { Period, Point } from '../data/types';
+import type { Period, Point } from '@/shared/data/types';
 
 export { money };
 export const periods: Record<Period, string> = {

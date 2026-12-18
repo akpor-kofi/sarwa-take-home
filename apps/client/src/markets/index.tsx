@@ -29,7 +29,9 @@ import Animated, {
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowLeft, Check, ChevronDown, ChevronUp, Search, X } from 'lucide-react-native';
-import { useConnecting, useMarket, usePreference, useWatchStocks, type Stock } from '../data';
+import { useConnecting, useMarket, useWatchStocks } from '@/shared/hooks/use-market';
+import { usePreference } from '@/shared/hooks/use-preference';
+import type { Stock } from '@/shared/data/types';
 import { useTheme } from '@/shared/ui';
 import { EmptyWatchlist } from './Empty';
 import { Row, Skeletons } from './Row';

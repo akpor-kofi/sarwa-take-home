@@ -1,13 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
-import { client } from './query';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { client } from '../data/query';
+import { useEffect, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
-import * as storage from './storage';
-import { fetchStock, observe, start, useStore } from './state';
-import type { Market } from './types';
-
-export * from './types';
-export { useHistory } from './history';
+import { fetchStock, observe, start, useStore } from '../data/state';
+import type { Market } from '../data/types';
 
 function useBootstrap() {
   useEffect(() => {
@@ -68,30 +64,4 @@ export function useWatchStocks() {
       watchlist.map((item) => quotes[item.symbol]).filter(Boolean),
     ),
   );
-}
-
-export function usePreference<T extends string>(key: string, fallback: T): [T, (value: T) => void] {
-  const [value, set] = useState<T>(fallback);
-  const touched = useRef(false);
-  useEffect(() => {
-    let mounted = true;
-    void storage
-      .read('preference/' + key)
-      .then((raw) => {
-        if (mounted && !touched.current && raw !== null) set(raw as T);
-      })
-      .catch(() => {});
-    return () => {
-      mounted = false;
-    };
-  }, [key]);
-  const persist = useCallback(
-    (next: T) => {
-      touched.current = true;
-      set(next);
-      void storage.write('preference/' + key, next).catch(() => {});
-    },
-    [key],
-  );
-  return [value, persist];
 }

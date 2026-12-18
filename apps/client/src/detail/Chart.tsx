@@ -10,7 +10,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Circle, Defs, LinearGradient, Line, Path, Rect, Stop } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
-import type { Period, Point } from '../data/types';
+import type { Period, Point } from '@/shared/data/types';
 import { useTheme } from '@/shared/ui';
 import { chartLayout, dateLabel, money, tickLabels } from './measurements';
 
