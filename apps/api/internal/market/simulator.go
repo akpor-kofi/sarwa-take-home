@@ -1,4 +1,4 @@
-package main
+package market
 
 import (
 	_ "embed"
@@ -31,7 +31,7 @@ type instrument struct {
 	seed, sector         uint64
 }
 
-type stock struct {
+type Quote struct {
 	instrument
 	Price    int       `json:"priceMinor"`
 	Previous int       `json:"previousCloseMinor"`
@@ -43,27 +43,27 @@ type stock struct {
 	Spark    []int     `json:"sparkline"`
 }
 
-type point struct {
+type Point struct {
 	Time  time.Time `json:"time"`
 	Price int       `json:"priceMinor"`
 }
 
-type history struct {
+type History struct {
 	Symbol   string  `json:"symbol"`
 	Period   string  `json:"period"`
 	Baseline int     `json:"baselineMinor"`
-	Points   []point `json:"points"`
+	Points   []Point `json:"points"`
 }
 
-type market struct {
+type Simulator struct {
 	started     time.Time
 	symbols     []string
 	instruments map[string]instrument
-	latest      atomic.Pointer[map[string]stock]
+	latest      atomic.Pointer[map[string]Quote]
 }
 
-func newMarket(started time.Time, size int, seed uint64) *market {
-	m := &market{started: started, instruments: make(map[string]instrument)}
+func New(started time.Time, size int, seed uint64) *Simulator {
+	m := &Simulator{started: started, instruments: make(map[string]instrument)}
 	lines := strings.Split(strings.TrimSpace(catalog), "\n")
 	for i := range size {
 		line := fmt.Sprintf("SIM%05d,Demo %d,%d", i, i, 1000+i*13)
@@ -125,7 +125,7 @@ func nextDay(t time.Time, dir int) time.Time {
 	}
 }
 
-func (m *market) clock(now time.Time) (time.Time, int) {
+func (m *Simulator) clock(now time.Time) (time.Time, int) {
 	day := epoch
 	s := 21600 + max(0, int(now.Sub(m.started)/time.Second))
 	for s >= minutes(day)*60 {
@@ -205,8 +205,9 @@ func (s session) price(sec int) int {
 }
 
 func abs(n int) int { return max(n, -n) }
-func (s session) snapshot(sec int, seq int64) stock {
-	q := stock{instrument: s.a, Sequence: seq, At: s.day.Add(time.Duration(sec) * time.Second), Price: s.price(sec), Previous: s.previous, Open: s.open, Low: s.open, High: s.open}
+
+func (s session) snapshot(sec int, seq int64) Quote {
+	q := Quote{instrument: s.a, Sequence: seq, At: s.day.Add(time.Duration(sec) * time.Second), Price: s.price(sec), Previous: s.previous, Open: s.open, Low: s.open, High: s.open}
 	for i := 0; i < sec; i += 60 {
 		v := s.price(i)
 		q.Low = min(q.Low, v)
@@ -222,9 +223,9 @@ func (s session) snapshot(sec int, seq int64) stock {
 	return q
 }
 
-func (m *market) tick(now time.Time) {
+func (m *Simulator) Tick(now time.Time) {
 	day, sec := m.clock(now)
-	quotes := make(map[string]stock, len(m.symbols))
+	quotes := make(map[string]Quote, len(m.symbols))
 	prev := m.latest.Load()
 	for _, symbol := range m.symbols {
 		a := m.instruments[symbol]
