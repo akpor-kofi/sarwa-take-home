@@ -1,12 +1,14 @@
 import { memo } from 'react';
-import { Text, View } from 'react-native';
+import { Image, Text, View } from 'react-native';
 import Svg, { Path, Line } from 'react-native-svg';
 import marks from './marks.json';
+import { logoSource } from './logos';
 import { useTheme } from './theme';
 import { linePath } from './line';
 
 export const Logo = memo(function Logo({ symbol, size = 40 }: { symbol: string; size?: number }) {
   const mark = Object.hasOwn(marks, symbol) ? marks[symbol as keyof typeof marks] : undefined;
+  const asset = logoSource(symbol);
   return (
     <View
       accessible={false}
@@ -23,6 +25,15 @@ export const Logo = memo(function Logo({ symbol, size = 40 }: { symbol: string; 
         <Svg width={size * 0.54} height={size * 0.54} viewBox="0 0 24 24">
           <Path {...mark} />
         </Svg>
+      ) : asset ? (
+        <Image
+          key={symbol}
+          source={asset()}
+          accessible={false}
+          resizeMode="contain"
+          fadeDuration={0}
+          style={{ width: size * 0.7, height: size * 0.54 }}
+        />
       ) : (
         <Text
           allowFontScaling={false}
