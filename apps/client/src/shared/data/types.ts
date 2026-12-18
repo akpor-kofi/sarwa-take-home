@@ -32,7 +32,7 @@ export interface History {
 export type Connection = 'online' | 'connecting' | 'offline';
 
 export interface Market {
-  stocks: Stock[];
+  symbols: string[];
   watchlist: WatchItem[];
   loading: boolean;
   loadingMore: boolean;

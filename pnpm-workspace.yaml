@@ -2,6 +2,8 @@ packages:
   - apps/client
 allowBuilds:
   esbuild: true
+minimumReleaseAgeExclude:
+  - '@legendapp/list@3.10.0'
 nodeLinker: hoisted
 
 patchedDependencies:

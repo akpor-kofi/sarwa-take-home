@@ -13,12 +13,12 @@ import { useQuote } from '@/shared/hooks/use-market';
 import type { Stock, WatchItem } from '@/shared/data/types';
 import { AnimatedPrice, Logo, Sparkline, useTheme } from '@/shared/ui';
 import { money } from '@/shared/format/money';
-import { percent } from '@/features/markets/model/format';
+import { percent } from '../model/format';
 
 export const ROW = 75;
 
 type Props = {
-  stock: Stock;
+  symbol: string;
   /** Price the stock had when it was added. Set only for "Since added". */
   saved?: WatchItem;
   starred: boolean;
@@ -26,11 +26,12 @@ type Props = {
   onPress: (symbol: string) => void;
 };
 
-export const Row = memo(function Row({ stock, saved, starred, last, onPress }: Props) {
+export const StockRow = memo(function StockRow({ symbol, saved, starred, last, onPress }: Props) {
   const t = useTheme();
-  const live = useQuote(stock.symbol) ?? stock;
-  const base = saved?.referencePriceMinor ?? live.previousCloseMinor;
   const { width } = useWindowDimensions();
+  const live = useQuote(symbol);
+  if (!live) return null;
+  const base = saved?.referencePriceMinor ?? live.previousCloseMinor;
   const sparkWidth = Math.max(36, Math.min(73, width - 278));
   const change = percent(live.priceMinor, base);
   const price = money(live.priceMinor);
@@ -73,7 +74,9 @@ export const Row = memo(function Row({ stock, saved, starred, last, onPress }: P
         )}
       </View>
       <View style={[styles.quote, width < 350 && { width: 91 }]}>
+        {/* A recycled row must never animate from the previous stock's price. */}
         <AnimatedPrice
+          key={symbol}
           maxFontSizeMultiplier={1.1}
           text={price}
           style={[

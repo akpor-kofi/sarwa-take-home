@@ -1,1 +1,1 @@
-export { default } from '../src/markets';
+export { MarketsScreen as default } from '@/features/markets/markets-screen';

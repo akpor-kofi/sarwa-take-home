@@ -13,14 +13,14 @@ let query = '';
 let cursor: string | null = '';
 let requestID = 0;
 let debounce: ReturnType<typeof setTimeout>;
-let visible: string[] = [];
+let visible: string[] | undefined;
 let catalog: string[] = [];
 let nextPage: string | null = '';
 let dirty = false;
 const selected = new Map<string, number>();
 
 export const useStore = create<State>((set, get) => ({
-  stocks: [],
+  symbols: [],
   quotes: {},
   watchlist: [],
 
@@ -49,14 +49,15 @@ export const useStore = create<State>((set, get) => ({
     requestID++;
     clearTimeout(debounce);
     cursor = next ? '' : nextPage;
-    const names = next ? Object.keys(get().quotes) : catalog;
-    const stocks = names
-      .map((n) => get().quotes[n])
-      .filter(
-        (s) => s && (!next || (s.name + ' ' + s.symbol).toLowerCase().includes(next.toLowerCase())),
-      );
+    const { quotes } = get();
+    const needle = next.toLowerCase();
+    const symbols = next
+      ? Object.keys(quotes).filter((symbol) =>
+          (quotes[symbol].name + ' ' + symbol).toLowerCase().includes(needle),
+        )
+      : catalog;
     set({
-      stocks,
+      symbols,
       loading: true,
       loadingMore: false,
       hasMore: false,
@@ -99,17 +100,13 @@ const feed = new Feed(merge, (status) => {
   set({ status });
   if (status === 'online') {
     ledger.resume();
-    if (last === 'offline' || (!get().stocks.length && !get().loading)) void fetchPage(false);
+    if (last === 'offline' || (!get().symbols.length && !get().loading)) void fetchPage(false);
     void refreshFavourites();
   } else flush();
 });
 
 function subscribe() {
-  const names = visible.length
-    ? visible
-    : get()
-        .stocks.slice(0, 15)
-        .map((s) => s.symbol);
+  const names = visible ?? get().symbols.slice(0, 15);
   feed.subscribe([...selected.keys(), ...names, ...get().watchlist.map((w) => w.symbol)]);
 }
 
@@ -145,7 +142,7 @@ async function fetchPage(append: boolean) {
   const id = ++requestID;
   set({
     loadingMore: append,
-    loading: !append && !get().stocks.length,
+    loading: !append && !get().symbols.length,
     error: null,
   });
   try {
@@ -156,14 +153,11 @@ async function fetchPage(append: boolean) {
       !append &&
       !query &&
       !get().loading &&
-      get().stocks.length > page.items.length &&
-      page.items.every((item, i) => item.symbol === get().stocks[i]?.symbol);
-    const keys = [
-      ...new Set([
-        ...(append || preserve ? get().stocks.map((s) => s.symbol) : []),
-        ...page.items.map((s) => s.symbol),
-      ]),
-    ];
+      get().symbols.length > page.items.length &&
+      page.items.every((item, i) => item.symbol === get().symbols[i]);
+    // The API cursor follows a stable, unique catalog. Live prices stay in quotes.
+    const incoming = page.items.map((item) => item.symbol);
+    const keys = preserve ? get().symbols : append ? get().symbols.concat(incoming) : incoming;
     if (!preserve) cursor = page.nextCursor;
     if (!query) {
       catalog = keys.slice(0, 250);
@@ -171,7 +165,7 @@ async function fetchPage(append: boolean) {
       dirty = true;
     }
     set({
-      stocks: keys.map((key) => get().quotes[key]),
+      symbols: keys,
       loading: false,
       loadingMore: false,
       hasMore: !!cursor,
@@ -221,7 +215,7 @@ export async function start() {
       merge([...cached.stocks, ...cached.favourites]);
       catalog = cached.stocks.map((s) => s.symbol);
       cursor = nextPage = cached.next;
-      if (!query) set({ stocks: cached.stocks, loading: false, hasMore: !!cursor });
+      if (!query) set({ symbols: catalog, loading: false, hasMore: !!cursor });
     }
   } catch {
     /* Network bootstrap can replace an unreadable quote cache. */

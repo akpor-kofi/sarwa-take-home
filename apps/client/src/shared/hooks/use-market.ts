@@ -57,11 +57,11 @@ export function useConnecting() {
   return pending && waited;
 }
 
-export function useWatchStocks() {
+export function useWatchStocks(enabled: boolean) {
   useBootstrap();
   return useStore(
     useShallow(({ quotes, watchlist }) =>
-      watchlist.map((item) => quotes[item.symbol]).filter(Boolean),
+      enabled ? watchlist.map((item) => quotes[item.symbol]).filter(Boolean) : [],
     ),
   );
 }
