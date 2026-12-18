@@ -114,13 +114,29 @@ try {
   await page.mouse.move(150, 540);
   await page.mouse.wheel(0, 2000);
   await nextPage;
-  await text('AMAT').click();
+  const recycled = page.getByRole('button', { name: /^Applied Materials, / });
+  await recycled.scrollIntoViewIfNeeded();
+  const position = await recycled.boundingBox();
+  assert.ok(position);
+  await recycled.click();
   await byLabel('Historical prices').waitFor();
+  assert.equal(new URL(page.url()).pathname, '/stocks/AMAT');
   await byLabel('Back to Markets').click();
-  await text('AMAT').waitFor();
+  await recycled.waitFor();
+  const restored = await recycled.boundingBox();
+  assert.ok(
+    restored && Math.abs(restored.y - position.y) < 2,
+    'Expected the same row after returning',
+  );
   await text('Watchlist').click();
   await shot('empty');
+  assert.equal(await recycled.count(), 0, 'Hidden catalog rows remain accessible');
   await text('All').click();
+  await recycled.waitFor();
+  const afterTab = await recycled.boundingBox();
+  assert.ok(afterTab && Math.abs(afterTab.y - position.y) < 2, 'All lost its scroll position');
+  await page.mouse.move(150, 540);
+  await page.mouse.wheel(0, -2500);
   await text('Apple').click();
   await byLabel('Historical prices').waitFor();
   await shot('today');
