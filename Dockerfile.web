@@ -1,0 +1,16 @@
+FROM node:22-bookworm-slim AS build
+WORKDIR /workspace
+RUN npm install -g pnpm@11.6.0
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY patches/ patches/
+COPY apps/client/package.json apps/client/
+RUN pnpm install --frozen-lockfile
+COPY apps/client/app.json apps/client/tsconfig.json apps/client/
+COPY apps/client/app/ apps/client/app/
+COPY apps/client/src/ apps/client/src/
+ARG EXPO_PUBLIC_API_URL
+RUN pnpm --dir apps/client exec expo export --platform web --max-workers 2
+
+FROM caddy:2-alpine
+COPY apps/client/Caddyfile /etc/caddy/Caddyfile
+COPY --from=build /workspace/apps/client/dist /srv

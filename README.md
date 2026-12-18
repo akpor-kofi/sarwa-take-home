@@ -2,7 +2,7 @@
 
 A two-screen stock browser built with React Native, Expo and TypeScript. Browse 100 companies, inspect a live chart and see what changed since you saved a stock. **All prices and history are simulated.**
 
-[Explore the animated design walkthrough](https://akpor-kofi.github.io/sarwa-take-home/) · [Run and test](docs/running.md) · [Engineering notes](docs/engineering.md)
+[Open the live app](https://sarwa-markets-production.up.railway.app/) · [Explore the animated design walkthrough](https://akpor-kofi.github.io/sarwa-take-home/) · [Run and test](docs/running.md) · [Engineering notes](docs/engineering.md)
 
 <p>
   <img src="docs/images/markets.png" width="32%" alt="Markets with daily changes and sparklines">

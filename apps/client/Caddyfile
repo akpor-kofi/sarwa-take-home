@@ -1,0 +1,7 @@
+:{$PORT:8080} {
+    root * /srv
+    encode zstd gzip
+    # Expo Router handles stock links when opened directly or refreshed.
+    rewrite /stocks/* /index.html
+    file_server
+}
