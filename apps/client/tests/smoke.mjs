@@ -180,7 +180,11 @@ try {
   await byLabel('Back to Markets').click();
   await text('All').click();
   await byLabel('Search').click();
-  await byLabel('Search stocks or symbols').fill('NFLX');
+  const field = byLabel('Search stocks or symbols');
+  assert.ok(await field.evaluate((el) => document.activeElement === el));
+  await byLabel('Close search').click();
+  await byLabel('Search').click();
+  await field.fill('NFLX');
   await text('Netflix').waitFor();
   await shot('search');
   await text('Netflix').click();
