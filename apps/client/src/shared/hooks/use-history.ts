@@ -6,33 +6,9 @@ import { history } from '../data/api';
 import { useStore } from '../data/state';
 import * as storage from '../data/storage';
 import type { History, Period } from '../data/types';
+import { createHistoryCache } from '../data/historyCache';
 
-const budget = 10 * 1024 * 1024;
-let writes = Promise.resolve();
-type File = { key: string; bytes: number };
-
-// History JSON contains only timestamps, numbers and ASCII field names.
-function cache(key: string, history: History) {
-  writes = writes
-    .then(async () => {
-      const value = JSON.stringify(history);
-      const files: File[] = JSON.parse((await storage.read('history-index')) ?? '[]');
-      const next = files.filter((file) => file.key !== key);
-      next.push({ key, bytes: value.length });
-      let total = next.reduce((size, file) => size + file.bytes, 0);
-      while (total > budget) {
-        const file = next.shift();
-        if (!file) break;
-        await storage.remove(file.key);
-        total -= file.bytes;
-      }
-      await storage.write('history-index', JSON.stringify(next));
-      if (value.length <= budget) await storage.write(key, value);
-    })
-    .catch(() => {
-      /* Market data can be fetched again. */
-    });
-}
+const cache = createHistoryCache(storage);
 
 export function useHistory(symbol: string, period: Period, since?: string) {
   const quote = useStore((s) => s.quotes[symbol]);
@@ -45,7 +21,7 @@ export function useHistory(symbol: string, period: Period, since?: string) {
       enabled: !!symbol,
       queryFn: async () => {
         const data = await history(symbol, period, since);
-        cache(key, data);
+        void cache(key, data);
         return data;
       },
       retry: false,
@@ -55,19 +31,22 @@ export function useHistory(symbol: string, period: Period, since?: string) {
     },
     client,
   );
+  const hasData = query.data !== undefined;
+  if (cached && (cached.key !== key || hasData)) setCached(undefined);
   useEffect(() => {
-    if (!symbol) return;
+    if (!symbol || hasData) return;
     let mounted = true;
     void storage
       .read(key)
       .then((raw) => {
-        if (mounted && raw) setCached({ key, data: JSON.parse(raw) });
+        if (mounted && raw && !client.getQueryData([key]))
+          setCached({ key, data: JSON.parse(raw) });
       })
       .catch(() => {});
     return () => {
       mounted = false;
     };
-  }, [key, symbol]);
+  }, [key, symbol, hasData]);
   const reload = query.refetch;
   const day = quote?.quotedAt.slice(0, 10);
   useEffect(() => {
