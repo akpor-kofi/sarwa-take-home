@@ -86,6 +86,36 @@ test('an offline save survives restart with the observed price and time', async 
   b.pause();
 });
 
+test('an offline save reversed after restart uploads only the removal', async () => {
+  let offline = true;
+  const sent: Entry[] = [];
+  const f = fixture(async (_, entry) => {
+    if (offline) throw new Error('offline');
+    sent.push(entry);
+    return entry;
+  });
+  const first = f.create();
+  await first.toggle(apple);
+  await setImmediate();
+  first.pause();
+
+  const restored = f.create();
+  await restored.restore();
+  assert.equal(f.members()[0].symbol, apple.symbol);
+  await restored.toggle(apple);
+  await setImmediate();
+  assert.deepEqual(f.members(), []);
+
+  offline = false;
+  restored.resume();
+  await setImmediate();
+  restored.pause();
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].active, false);
+  assert.equal(sent[0].revision, 2);
+  assert.deepEqual(f.members(), []);
+});
+
 test('delayed acknowledgement keeps newer intent and compacts unsent changes', async () => {
   let finish!: () => void;
   const gate = new Promise<void>((resolve) => {

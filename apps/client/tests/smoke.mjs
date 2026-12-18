@@ -1,4 +1,5 @@
 // Run after an Expo web export, with the API available at the configured URL.
+import { checkOffline } from './offline.mjs';
 import { chromium } from 'playwright-core';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -106,6 +107,7 @@ async function checkLoading() {
 page.setDefaultTimeout(12000);
 try {
   await checkLoading();
+  await checkOffline(browser, 'http://127.0.0.1:' + server.address().port);
   await page.goto('http://127.0.0.1:' + server.address().port);
   await text('Apple').waitFor();
   await page.evaluate(() => document.fonts.ready);
@@ -214,7 +216,8 @@ try {
   await text('Connecting…').waitFor();
   await shot('cached');
   await text('Netflix').click();
-  await text('Connecting…').last().waitFor();
+  // Markets stays mounted behind detail and has its own connection announcement.
+  await page.getByRole('heading', { name: 'Connecting…', exact: true }).waitFor();
   await byLabel('Remove from Watchlist').click();
   await byLabel('Add to Watchlist').waitFor();
   await page.unroute('**/v1/**');
@@ -224,8 +227,8 @@ try {
   await page.goto('http://127.0.0.1:' + server.address().port);
   await removed;
   await text('Watchlist').click();
-  await text('Apple').waitFor();
-  assert.equal(await text('Netflix').count(), 0);
+  await page.getByRole('button', { name: /^Apple, / }).waitFor();
+  assert.equal(await page.getByRole('button', { name: /^Netflix, / }).count(), 0);
   assert.deepEqual(errors, []);
   console.log('Markets, detail, watchlist restore, theme and search passed.');
 } catch (error) {
