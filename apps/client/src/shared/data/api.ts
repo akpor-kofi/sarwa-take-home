@@ -1,17 +1,7 @@
-import Constants from 'expo-constants';
-import { Platform } from 'react-native';
+import { apiURL } from './backend';
 import type { History, Period, Stock, WatchItem } from './types';
 
-function host() {
-  if (Platform.OS === 'web') return globalThis.location?.hostname || 'localhost';
-  return (
-    Constants.expoConfig?.hostUri?.split(':')[0] ||
-    (Platform.OS === 'android' ? '10.0.2.2' : 'localhost')
-  );
-}
-
-const base = (process.env.EXPO_PUBLIC_API_URL || `http://${host()}:8080`).replace(/\/$/, '');
-export const streamURL = base.replace(/^http/, 'ws') + '/v1/stream';
+export const streamURL = apiURL.replace(/^http/, 'ws') + '/v1/stream';
 
 export interface Entry extends WatchItem {
   active: boolean;
@@ -33,7 +23,7 @@ async function request<T>(path: string, token?: string, method = 'GET', body?: E
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 8000);
   try {
-    const response = await fetch(base + '/v1' + path, {
+    const response = await fetch(apiURL + '/v1' + path, {
       signal: controller.signal,
       method,
       headers: {

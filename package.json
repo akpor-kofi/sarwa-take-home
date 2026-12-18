@@ -3,7 +3,8 @@
   "private": true,
   "packageManager": "pnpm@11.6.0",
   "scripts": {
-    "dev": "docker compose up --build --wait && pnpm dev:client",
+    "dev": "pnpm dev:client",
+    "dev:local": "docker compose up --build --wait && EXPO_PUBLIC_API_URL=local pnpm dev:client",
     "dev:client": "pnpm --dir apps/client start",
     "web": "pnpm --dir apps/client web",
     "ios": "pnpm --dir apps/client ios",

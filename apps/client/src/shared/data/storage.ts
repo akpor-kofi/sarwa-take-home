@@ -1,9 +1,10 @@
+import { storageSuffix } from './backend';
 // Web storage. Metro selects storage.native.ts on iOS and Android.
 let database: Promise<IDBDatabase> | undefined;
 
 function open() {
   return (database ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open('markets', 1);
+    const request = indexedDB.open('markets' + storageSuffix, 1);
     request.onupgradeneeded = () => request.result.createObjectStore('cache');
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);

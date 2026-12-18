@@ -10,22 +10,24 @@ A two-screen stock browser built with React Native, Expo and TypeScript. Browse 
   <img src="docs/images/scrub.png" width="32%" alt="Inspecting a historical Apple price on the one-year chart in dark mode">
 </p>
 
-## Run locally
+## Run the app
 
-Use Node 22 LTS (22.14+), pnpm 11.6 and Docker Compose v2. No market data key or account required.
+Use Node 22 LTS (22.14+) and pnpm 11.6. The app connects to the [hosted Railway API](https://api-production-c4bf1c74.up.railway.app/v1/stocks?limit=5) by default. You can try it without Docker, an account or an environment file.
 
 ```sh
 pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Press **w** for web. For a native build, run `pnpm ios` or `pnpm android` in a second terminal with the corresponding SDK installed. [Setup, device networking and test commands](docs/running.md).
+Press **w** for web. For a native build, run `pnpm ios` or `pnpm android` in a second terminal with the corresponding SDK installed.
+
+**Prefer a local backend?** Run `pnpm dev:local` instead of `pnpm dev` with Docker Compose v2 installed. This starts Go, PostgreSQL and Durable Streams, then points Expo at the local API. [Setup, device networking and test commands](docs/running.md).
 
 ## What to try
 
 1. **Open Apple and drag across the chart.** Hold through a price change. The date and price stay under your control until you release. Try 1D, 1W, 1M, YTD and 1Y.
 2. **Star a few stocks.** In Watchlist, tap **today** and choose **Since added**. Each percentage and sparkline now starts from when you saved that stock. The strip counts gains, flat prices and losses. It answers “How are the companies I picked doing?” without implying you own shares.
-3. **Stop the API** with `docker compose stop api`. Reopen a chart you viewed, change a star and reload. Start it with `docker compose start api`. Your last choice should stick as prices catch up.
+3. **Try offline mode.** After opening a chart, disconnect the device from the internet and change a star. Reconnect to see prices catch up while your last choice sticks. For a [restart test with the local API](docs/running.md#try-it), leave Metro running.
 
 ## How I approached the UI
 
