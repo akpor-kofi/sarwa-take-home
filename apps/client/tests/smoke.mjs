@@ -213,11 +213,11 @@ try {
   await page.goto('http://127.0.0.1:' + server.address().port);
   await text('Watchlist').click();
   await text('Netflix').waitFor();
-  await text('Connecting…').waitFor();
+  await byLabel('Connecting').waitFor();
   await shot('cached');
   await text('Netflix').click();
   // Markets stays mounted behind detail and has its own connection announcement.
-  await page.getByRole('heading', { name: 'Connecting…', exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Connecting', exact: true }).waitFor();
   await byLabel('Remove from Watchlist').click();
   await byLabel('Add to Watchlist').waitFor();
   await page.unroute('**/v1/**');

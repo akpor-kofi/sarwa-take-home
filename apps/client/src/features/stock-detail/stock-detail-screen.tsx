@@ -4,6 +4,7 @@ import { ArrowLeft, Star } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { ZoomIn, useReducedMotion } from 'react-native-reanimated';
 import { useConnecting, useMarket, useStock } from '@/shared/hooks/use-market';
+import { Connecting } from '@/shared/ui/Connecting';
 import { useTheme } from '@/shared/ui';
 import { Placeholder } from './sections/loading';
 import { Quote } from './sections/quote';
@@ -32,14 +33,18 @@ export function StockDetailScreen() {
         >
           <ArrowLeft size={24} color={t.ink} />
         </Pressable>
-        <Text
-          accessibilityRole="header"
-          numberOfLines={1}
-          maxFontSizeMultiplier={1.3}
-          style={{ color: t.ink, fontFamily: bold, fontSize: 17, letterSpacing: -0.4 }}
-        >
-          {connecting && stock ? 'Connecting…' : symbol}
-        </Text>
+        {connecting && stock ? (
+          <Connecting />
+        ) : (
+          <Text
+            accessibilityRole="header"
+            numberOfLines={1}
+            maxFontSizeMultiplier={1.3}
+            style={{ color: t.ink, fontFamily: bold, fontSize: 17, letterSpacing: -0.4 }}
+          >
+            {symbol}
+          </Text>
+        )}
         {!stock ? (
           <View style={styles.action}>{loading && <Placeholder width={21} height={21} />}</View>
         ) : (

@@ -31,7 +31,10 @@ export async function checkOffline(browser, origin) {
     await page.getByLabel('Historical prices').waitFor();
     offline = true;
     await page.reload();
-    const connecting = page.getByRole('heading', { name: 'Connecting…' });
+    const connecting = page.getByRole('button', { name: 'Connecting' });
+    await connecting.click();
+    await page.getByText('Live prices paused').waitFor();
+    await button('Dismiss').click();
     await connecting.waitFor();
     await button('Past year').click();
     await page.getByText('Past year', { exact: true }).waitFor();
@@ -43,12 +46,14 @@ export async function checkOffline(browser, origin) {
     await button('Remove from Watchlist').waitFor();
     await button('Remove from Watchlist').click();
     await button('Add to Watchlist').waitFor();
-    await connecting.waitFor();
+    await connecting.click();
+    await button('Retry now').waitFor();
     const removed = page.waitForResponse(
       (r) => r.url().endsWith('/watchlist/AAPL') && r.request().method() === 'DELETE' && r.ok(),
     );
     const refreshed = page.waitForResponse((r) => r.url().includes('period=1D') && r.ok());
     offline = false;
+    await button('Retry now').click();
     await Promise.all([removed, refreshed, connecting.waitFor({ state: 'hidden' })]);
     assert.deepEqual(writes, ['DELETE']);
     const restored = watchlist();

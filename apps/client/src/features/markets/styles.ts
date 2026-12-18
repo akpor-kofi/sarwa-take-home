@@ -18,13 +18,11 @@ export const styles = StyleSheet.create({
   },
   connecting: {
     position: 'absolute',
-    left: 85,
-    right: 85,
-    fontFamily: 'Inter_500Medium',
-    fontSize: 17,
-    lineHeight: 47,
-    letterSpacing: -0.4,
-    textAlign: 'center',
+    left: 66,
+    right: 66,
+    height: 47,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   surface: {
     position: 'absolute',

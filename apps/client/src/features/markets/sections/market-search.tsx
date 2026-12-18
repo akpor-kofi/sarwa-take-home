@@ -10,6 +10,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { ArrowLeft, Search, X } from 'lucide-react-native';
 import { useConnecting } from '@/shared/hooks/use-market';
+import { Connecting } from '@/shared/ui/Connecting';
 import { useTheme } from '@/shared/ui';
 import { styles, GUTTER, TITLE_SIZE, slide } from '../styles';
 
@@ -110,24 +111,18 @@ export function MarketSearch({ width, top, collapse, query, onChange, onClose }:
     <>
       <Animated.Text
         accessibilityRole="header"
+        aria-hidden={slow || searching}
         onLayout={(e) => (titleWidth.value = e.nativeEvent.layout.width)}
         maxFontSizeMultiplier={1.2}
         style={[styles.title, { top: top + 10, color: t.ink }, titleStyle]}
       >
         Markets
       </Animated.Text>
-      <Animated.Text
-        pointerEvents="none"
-        accessibilityLiveRegion="polite"
-        maxFontSizeMultiplier={1.2}
-        style={[
-          styles.connecting,
-          { top: top + 10, color: t.dark ? '#B9C6BF' : '#53645B' },
-          connectingStyle,
-        ]}
-      >
-        {slow ? 'Connecting…' : ''}
-      </Animated.Text>
+      {slow && !searching && (
+        <Animated.View style={[styles.connecting, { top: top + 10 }, connectingStyle]}>
+          <Connecting />
+        </Animated.View>
+      )}
 
       <Animated.View pointerEvents="box-none" style={[styles.surface, surfaceStyle]}>
         <Animated.View
