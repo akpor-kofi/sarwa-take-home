@@ -1,0 +1,13 @@
+{
+  "expo": {
+    "name": "Markets",
+    "slug": "sarwa-markets",
+    "scheme": "sarwamarkets",
+    "userInterfaceStyle": "automatic",
+    "orientation": "portrait",
+    "ios": { "bundleIdentifier": "dev.sarwademo.markets" },
+    "android": { "package": "dev.sarwademo.markets" },
+    "web": { "bundler": "metro" },
+    "plugins": ["expo-router", "expo-font", "expo-sqlite", "expo-secure-store"]
+  }
+}
