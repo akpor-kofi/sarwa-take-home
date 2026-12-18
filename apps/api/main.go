@@ -61,7 +61,7 @@ func run() error {
 	if port == "" {
 		port = "8080"
 	}
-	srv := http.Server{Addr: ":" + port, Handler: s.router(), ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 60 * time.Second}
+	srv := http.Server{Addr: ":" + port, Handler: s.router(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, IdleTimeout: 60 * time.Second}
 	done := make(chan error, 1)
 	go func() { done <- srv.ListenAndServe() }()
 	slog.Info("simulated market ready", "port", port, "symbols", count, "persistent", db.pool != nil)

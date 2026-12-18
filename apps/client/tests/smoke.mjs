@@ -56,6 +56,14 @@ try {
   await text('Apple').waitFor();
   await page.evaluate(() => document.fonts.ready);
   await shot('markets');
+  const nextPage = page.waitForResponse((r) => r.url().includes('cursor=25') && r.ok());
+  await page.mouse.move(150, 540);
+  await page.mouse.wheel(0, 2000);
+  await nextPage;
+  await text('AMAT').click();
+  await byLabel('Historical prices').waitFor();
+  await byLabel('Back to Markets').click();
+  await text('AMAT').waitFor();
   await text('Watchlist').click();
   await shot('empty');
   await text('All').click();
@@ -68,9 +76,15 @@ try {
   await page.mouse.down();
   await page.mouse.move(plot.x + 165, plot.y + 90, { steps: 8 });
   await text('vs previous close').waitFor();
+  const cursor = page.getByText(/\d+:\d+ [AP]M ET/).first();
+  const selected = await cursor.innerText();
+  assert.ok(selected);
+  await page.waitForTimeout(1200);
+  assert.equal(await cursor.innerText(), selected);
   await shot('scrub');
   await page.mouse.up();
   await text('Today').waitFor();
+  for (const label of ['Past week', 'Past month', 'Year to date']) await byLabel(label).click();
   const loaded = page.waitForResponse((r) => r.url().includes('period=1Y') && r.ok());
   await byLabel('Past year').click();
   await loaded;
@@ -108,6 +122,27 @@ try {
   );
   await page.context().setOffline(false);
   await synced;
+  // Restore from disk without allowing the API to answer on this launch.
+  await page.route('**/v1/**', (route) => route.abort('internetdisconnected'));
+  await page.routeWebSocket('**/v1/stream', (socket) => socket.close());
+  await page.goto('http://127.0.0.1:' + server.address().port);
+  await text('Watchlist').click();
+  await text('Netflix').waitFor();
+  await text('Connecting…').waitFor();
+  await shot('cached');
+  await text('Netflix').click();
+  await text('Connecting…').last().waitFor();
+  await byLabel('Remove from Watchlist').click();
+  await byLabel('Add to Watchlist').waitFor();
+  await page.unroute('**/v1/**');
+  const removed = page.waitForResponse(
+    (r) => r.url().endsWith('/watchlist/NFLX') && r.request().method() === 'DELETE' && r.ok(),
+  );
+  await page.goto('http://127.0.0.1:' + server.address().port);
+  await removed;
+  await text('Watchlist').click();
+  await text('Apple').waitFor();
+  assert.equal(await text('Netflix').count(), 0);
   assert.deepEqual(errors, []);
   console.log('Markets, detail, watchlist restore, theme and search passed.');
 } catch (error) {

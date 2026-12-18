@@ -1,5 +1,7 @@
+import { money } from '../ui/money';
 import type { Period, Point } from '../data/types';
 
+export { money };
 export const periods: Record<Period, string> = {
   '1D': 'Today',
   '1W': 'Past week',
@@ -7,9 +9,6 @@ export const periods: Record<Period, string> = {
   YTD: 'Year to date',
   '1Y': 'Past year',
 };
-
-const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
-export const money = (minor: number) => usd.format(minor / 100);
 
 export function changeLabel(value: number, baseline: number) {
   if (baseline <= 0) return '—';

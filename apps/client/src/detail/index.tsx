@@ -4,7 +4,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ArrowLeft, Star } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { LinearTransition, ZoomIn, useReducedMotion } from 'react-native-reanimated';
-import { useHistory, useMarket, useStock } from '../data';
+import { useConnecting, useHistory, useMarket, useStock } from '../data';
 import type { Period, Point, Stock } from '../data/types';
 import { AnimatedPrice, Logo, useTheme } from '../ui';
 import { Chart } from './Chart';
@@ -15,6 +15,7 @@ export default function Detail() {
   const symbol = /^[A-Za-z0-9.-]{1,12}$/.test(params.symbol) ? params.symbol.toUpperCase() : '';
   const router = useRouter();
   const stock = useStock(symbol);
+  const connecting = useConnecting();
   const { watchlist, toggle, error, loading, refresh } = useMarket();
   const saved = watchlist.some((item) => item.symbol === symbol);
   const t = useTheme();
@@ -33,9 +34,11 @@ export default function Detail() {
         </Pressable>
         <Text
           accessibilityRole="header"
+          numberOfLines={1}
+          maxFontSizeMultiplier={1.3}
           style={{ color: t.ink, fontFamily: bold, fontSize: 17, letterSpacing: -0.4 }}
         >
-          {symbol}
+          {connecting ? 'Connecting…' : symbol}
         </Text>
         <Pressable
           disabled={!stock}
@@ -110,10 +113,16 @@ function Quote({ stock }: { stock: Stock }) {
           />
         </View>
         <View style={styles.performance}>
-          <Text style={{ fontFamily: bold, fontSize: 16, letterSpacing: -0.3, color }}>
+          <Text
+            maxFontSizeMultiplier={1.3}
+            style={{ fontFamily: bold, fontSize: 16, letterSpacing: -0.3, color }}
+          >
             {changeLabel(price, baseline)}
           </Text>
-          <Text style={{ fontFamily: regular, fontSize: 15, color: t.muted }}>
+          <Text
+            maxFontSizeMultiplier={1.3}
+            style={{ fontFamily: regular, fontSize: 15, color: t.muted }}
+          >
             {picked ? (period === '1D' ? 'vs previous close' : 'vs period start') : periods[period]}
           </Text>
         </View>
@@ -206,7 +215,11 @@ function DayRange({ stock: s }: { stock: Stock }) {
       </Text>
       <View style={[styles.row, { marginTop: 12 }]}>
         {[s.lowMinor, s.highMinor].map((v, i) => (
-          <Text key={i} style={{ color: t.ink, fontFamily: medium, fontSize: 15, lineHeight: 24 }}>
+          <Text
+            key={i}
+            maxFontSizeMultiplier={1.3}
+            style={{ color: t.ink, fontFamily: medium, fontSize: 15, lineHeight: 24 }}
+          >
             {money(v)}
           </Text>
         ))}
@@ -233,10 +246,16 @@ function DayRange({ stock: s }: { stock: Stock }) {
       <View style={[styles.row, { marginTop: 27 }]}>
         {[s.openMinor, s.previousCloseMinor].map((v, i) => (
           <View key={i} style={{ alignItems: i ? 'flex-end' : 'flex-start' }}>
-            <Text style={{ color: t.muted, fontFamily: regular, fontSize: 13, lineHeight: 22 }}>
+            <Text
+              maxFontSizeMultiplier={1.3}
+              style={{ color: t.muted, fontFamily: regular, fontSize: 13, lineHeight: 22 }}
+            >
               {i ? 'Previous close' : 'Open'}
             </Text>
-            <Text style={{ color: t.ink, fontFamily: medium, fontSize: 17, lineHeight: 26 }}>
+            <Text
+              maxFontSizeMultiplier={1.3}
+              style={{ color: t.ink, fontFamily: medium, fontSize: 17, lineHeight: 26 }}
+            >
               {money(v)}
             </Text>
           </View>

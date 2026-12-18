@@ -1,8 +1,4 @@
-export function money(minor: number) {
-  const [whole, cents] = (Math.abs(minor) / 100).toFixed(2).split('.');
-  return (minor < 0 ? '−$' : '$') + whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + '.' + cents;
-}
-
+export { money } from '../ui/money';
 export function percent(nowMinor: number, baseMinor: number) {
   if (baseMinor <= 0) return '—';
   const digits = Math.abs(((nowMinor - baseMinor) / baseMinor) * 100).toFixed(2);

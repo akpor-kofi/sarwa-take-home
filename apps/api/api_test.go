@@ -175,15 +175,19 @@ func TestStreamRecovery(t *testing.T) {
 	s := testServer(t, dsn)
 	ctx := t.Context()
 	stream := base + "/" + time.Now().UTC().Format("20060102150405.000000000")
-	if _, _, err := transfer(ctx, "PUT", stream, nil); err != nil {
+	if err := transfer(ctx, "PUT", stream, nil); err != nil {
 		t.Fatal(err)
 	}
 	defer transfer(ctx, "DELETE", stream, nil)
 	stamp := time.Now().UTC().Truncate(time.Second)
 	for i := range 2 {
 		batch := closeBatch{stamp.Add(time.Duration(i) * time.Minute), 60, map[string]int{"TEST": 1234 + i}}
-		payload, _ := json.Marshal([]closeBatch{batch, batch})
-		if _, _, err := transfer(ctx, "POST", stream, payload); err != nil {
+		events := make([]closeBatch, 18)
+		for i := range events {
+			events[i] = batch
+		}
+		payload, _ := json.Marshal(events)
+		if err := transfer(ctx, "POST", stream, payload); err != nil {
 			t.Fatal(err)
 		}
 		if err := s.db.catchUp(ctx, stream); err != nil {
@@ -212,5 +216,16 @@ func TestSinceAdded(t *testing.T) {
 	h := current.history("1D", added.At)
 	if len(h.Points) < 3 || h.Baseline != added.Price || !h.Points[0].Time.Equal(added.At) || h.Points[len(h.Points)-1].Price != current.Price {
 		t.Fatal(h)
+	}
+}
+
+func TestRegistrationLimit(t *testing.T) {
+	s := testServer(t, "")
+	for range 120 {
+		request(t, s, "POST", "/v1/installations", "", "", 201, nil)
+	}
+	request(t, s, "POST", "/v1/installations", "", "", 429, nil)
+	if !s.db.allowRegistration(time.Now().Add(time.Minute)) {
+		t.Fatal("registration window did not reopen")
 	}
 }

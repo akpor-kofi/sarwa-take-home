@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -77,6 +76,13 @@ func (d *store) persist(ctx context.Context, batches []closeBatch, stream, offse
 			if err != nil {
 				return err
 			}
+			if b.Interval == 86400 {
+				// History beyond the persisted window is reproducible from the seed.
+				_, err = tx.Exec(ctx, `DELETE FROM bars WHERE (interval_seconds=60 AND stamp<$1) OR (interval_seconds=86400 AND stamp<$2)`, b.At.AddDate(0, 0, -14), b.At.AddDate(-1, -1, 0))
+				if err != nil {
+					return err
+				}
+			}
 		}
 		if stream == "" {
 			return nil
@@ -89,22 +95,21 @@ func (d *store) persist(ctx context.Context, batches []closeBatch, stream, offse
 
 var streamHTTP = &http.Client{Timeout: 8 * time.Second}
 
-func transfer(ctx context.Context, method, endpoint string, data []byte) ([]byte, string, error) {
+func transfer(ctx context.Context, method, endpoint string, data []byte) error {
 	req, err := http.NewRequestWithContext(ctx, method, endpoint, bytes.NewReader(data))
 	if err != nil {
-		return nil, "", err
+		return err
 	}
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := streamHTTP.Do(req)
 	if err != nil {
-		return nil, "", err
+		return err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode/100 != 2 {
-		return nil, "", fmt.Errorf("stream %s: %s", method, resp.Status)
+		return fmt.Errorf("stream %s: %s", method, resp.Status)
 	}
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
-	return body, resp.Header.Get("Stream-Next-Offset"), err
+	return nil
 }
 
 func (d *store) catchUp(ctx context.Context, stream string) error {
@@ -113,16 +118,48 @@ func (d *store) catchUp(ctx context.Context, stream string) error {
 	if err != nil {
 		return err
 	}
-	body, next, err := transfer(ctx, "GET", stream+"?offset="+url.QueryEscape(offset), nil)
-	if err != nil || next == offset {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, stream+"?offset="+url.QueryEscape(offset), nil)
+	if err != nil {
 		return err
 	}
+	resp, err := streamHTTP.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode/100 != 2 {
+		return fmt.Errorf("stream read: %s", resp.Status)
+	}
+	next := resp.Header.Get("Stream-Next-Offset")
 	if next == "" {
 		return fmt.Errorf("missing stream offset")
 	}
-	var events []closeBatch
-	if err = json.Unmarshal(body, &events); err != nil {
-		return err
+	if next == offset {
+		return nil
+	}
+
+	// Decode one event at a time. Partial chunks are safe to replay, but never
+	// move the checkpoint until the entire JSON array has been consumed.
+	decoder := json.NewDecoder(resp.Body)
+	if token, err := decoder.Token(); err != nil || token != json.Delim('[') {
+		return fmt.Errorf("expected stream array")
+	}
+	events := make([]closeBatch, 0, 16)
+	for decoder.More() {
+		var event closeBatch
+		if err := decoder.Decode(&event); err != nil {
+			return err
+		}
+		events = append(events, event)
+		if len(events) == cap(events) {
+			if err := d.persist(ctx, events, "", ""); err != nil {
+				return err
+			}
+			events = events[:0]
+		}
+	}
+	if token, err := decoder.Token(); err != nil || token != json.Delim(']') {
+		return fmt.Errorf("incomplete stream array")
 	}
 	return d.persist(ctx, events, stream, next)
 }
@@ -130,7 +167,7 @@ func (d *store) catchUp(ctx context.Context, stream string) error {
 func (s *server) archive(ctx context.Context, stream string) {
 	if stream != "" {
 		for {
-			if _, _, err := transfer(ctx, "PUT", stream, nil); err == nil {
+			if err := transfer(ctx, "PUT", stream, nil); err == nil {
 				break
 			} else {
 				slog.Warn("stream creation", "error", err)
@@ -190,7 +227,7 @@ func (s *server) archive(ctx context.Context, stream string) {
 			err = s.db.persist(ctx, batch, "", "")
 		} else {
 			payload, _ := json.Marshal(batch)
-			_, _, err = transfer(ctx, "POST", stream, payload)
+			err = transfer(ctx, "POST", stream, payload)
 		}
 		if err == nil {
 			cursor = next

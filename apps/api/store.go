@@ -33,9 +33,11 @@ type entry struct {
 }
 
 type store struct {
-	pool  *pgxpool.Pool
-	mu    sync.Mutex
-	local map[[32]byte]map[string]entry
+	pool               *pgxpool.Pool
+	registrationWindow time.Time
+	registrations      int
+	mu                 sync.Mutex
+	local              map[[32]byte]map[string]entry
 }
 
 func connect(ctx context.Context, url string) (*store, time.Time, error) {
@@ -68,14 +70,34 @@ func connect(ctx context.Context, url string) (*store, time.Time, error) {
 	return &store{pool: pool}, started, nil
 }
 
+// Cap creation on this single-process demo. Existing installations are unaffected.
+func (d *store) allowRegistration(now time.Time) bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if now.Sub(d.registrationWindow) >= time.Minute {
+		d.registrationWindow = now
+		d.registrations = 0
+	}
+	if d.registrations >= 120 {
+		return false
+	}
+	d.registrations++
+	return true
+}
+
 func (s *server) register(w http.ResponseWriter, r *http.Request) {
+	if !s.db.allowRegistration(time.Now()) {
+		w.Header().Set("Retry-After", "60")
+		reject(w, http.StatusTooManyRequests)
+		return
+	}
 	b := make([]byte, 32)
 	rand.Read(b)
 	token := hex.EncodeToString(b)
 	hash := sha256.Sum256([]byte(token))
 	if s.db.pool != nil {
 		if _, err := s.db.pool.Exec(r.Context(), "INSERT INTO installations(credential) VALUES($1)", hash[:]); err != nil {
-			reject(w, 503)
+			unavailable(w, "register installation", err)
 			return
 		}
 	} else {
@@ -161,7 +183,7 @@ func (s *server) watch(w http.ResponseWriter, r *http.Request) {
 		if errors.Is(err, pgx.ErrNoRows) {
 			reject(w, 401)
 		} else {
-			reject(w, 503)
+			unavailable(w, "watchlist", err)
 		}
 	}
 	if r.Method == http.MethodGet {

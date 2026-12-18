@@ -29,7 +29,7 @@ import Animated, {
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowLeft, Check, ChevronDown, ChevronUp, Search, X } from 'lucide-react-native';
-import { useMarket, usePreference, useWatchStocks, type Stock } from '../data';
+import { useConnecting, useMarket, usePreference, useWatchStocks, type Stock } from '../data';
 import { useTheme } from '../ui';
 import { EmptyWatchlist } from './Empty';
 import { Row, Skeletons } from './Row';
@@ -49,7 +49,6 @@ const CAPSULE_LIFT = 22;
 const HEADER_LIFT = 26;
 const HEADER_ALL = 129;
 const HEADER_WATCHLIST = 180;
-const CONNECTING_DELAY = 2000;
 
 const keyOf = (stock: Stock) => stock.symbol;
 const viewability = { itemVisiblePercentThreshold: 10 };
@@ -70,7 +69,7 @@ export default function Markets() {
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState('');
   const [menu, setMenu] = useState(false);
-  const [waited, setWaited] = useState(false);
+  const slow = useConnecting();
   const input = useRef<ComponentRef<typeof TextInput>>(null);
 
   const scrollY = useSharedValue(0);
@@ -80,17 +79,8 @@ export default function Markets() {
   const titleWidth = useSharedValue(127);
   const collapse = useDerivedValue(() => Math.min(Math.max(scrollY.value / COLLAPSE_SCROLL, 0), 1));
 
-  const { setSearch, setVisible, loadMore, refresh, status } = market;
+  const { setSearch, setVisible, loadMore, refresh } = market;
 
-  useEffect(() => {
-    if (status === 'online') return;
-    const timer = setTimeout(() => setWaited(true), CONNECTING_DELAY);
-    return () => {
-      clearTimeout(timer);
-      setWaited(false);
-    };
-  }, [status]);
-  const slow = waited && status !== 'online';
   useEffect(() => {
     connecting.value = withTiming(slow ? 1 : 0, { duration: 220 });
   }, [slow, connecting]);

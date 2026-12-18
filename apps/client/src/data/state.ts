@@ -1,4 +1,4 @@
-import { Alert, AppState } from 'react-native';
+import { Alert, AppState, Platform } from 'react-native';
 import { create } from 'zustand';
 import * as api from './api';
 import * as storage from './storage';
@@ -8,7 +8,6 @@ import type { Market, Stock } from './types';
 
 interface State extends Market {
   quotes: Record<string, Stock>;
-  hydrated: boolean;
 }
 let query = '';
 let cursor: string | null = '';
@@ -24,7 +23,7 @@ export const useStore = create<State>((set, get) => ({
   stocks: [],
   quotes: {},
   watchlist: [],
-  hydrated: false,
+
   loading: true,
   loadingMore: false,
   hasMore: false,
@@ -92,7 +91,7 @@ const ledger = new Watchlist(
     set({ watchlist });
     subscribe();
   },
-  (message) => Alert.alert('Watchlist', message),
+  (message) => (Platform.OS === 'web' ? window.alert(message) : Alert.alert('Watchlist', message)),
 );
 
 const feed = new Feed(merge, (status) => {
@@ -219,6 +218,9 @@ let started = false;
 export async function start() {
   if (started) return;
   started = true;
+  const restoring = ledger
+    .restore()
+    .catch(() => set({ error: 'Watchlist storage is unavailable.' }));
   try {
     const cached: Snapshot | null = JSON.parse((await storage.read('snapshot')) ?? 'null');
     if (cached) {
@@ -230,12 +232,8 @@ export async function start() {
   } catch {
     /* Network bootstrap can replace an unreadable quote cache. */
   }
-  try {
-    await ledger.restore();
-  } catch {
-    set({ error: 'Watchlist storage is unavailable.' });
-  }
-  set({ hydrated: true });
+  await restoring;
+
   const resume = () => {
     subscribe();
     feed.start();
@@ -243,7 +241,7 @@ export async function start() {
     void fetchPage(false);
   };
   resume();
-  setInterval(flush, 5000);
+  setInterval(flush, 30000);
   AppState.addEventListener('change', (state) => {
     if (state === 'active') resume();
     else {

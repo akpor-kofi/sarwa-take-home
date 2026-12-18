@@ -8,7 +8,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { Star } from 'lucide-react-native';
-import { useHistory, useStock, type Stock, type WatchItem } from '../data';
+import { useHistory, useQuote, type Stock, type WatchItem } from '../data';
 import { AnimatedPrice, Logo, Sparkline, useTheme } from '../ui';
 import { money, percent } from './format';
 
@@ -25,7 +25,7 @@ type Props = {
 
 export const Row = memo(function Row({ stock, saved, starred, last, onPress }: Props) {
   const t = useTheme();
-  const live = useStock(stock.symbol) ?? stock;
+  const live = useQuote(stock.symbol) ?? stock;
   const base = saved?.referencePriceMinor ?? live.previousCloseMinor;
   const { width } = useWindowDimensions();
   const sparkWidth = Math.max(36, Math.min(73, width - 278));
@@ -69,13 +69,17 @@ export const Row = memo(function Row({ stock, saved, starred, last, onPress }: P
           )
         )}
       </View>
-      <View style={styles.quote}>
+      <View style={[styles.quote, width < 350 && { width: 91 }]}>
         <AnimatedPrice
           maxFontSizeMultiplier={1.1}
           text={price}
-          style={[styles.price, { color: t.ink, fontSize: Math.min(17, 138 / price.length) }]}
+          style={[
+            styles.price,
+            { color: t.ink, fontSize: Math.min(17, (width < 350 ? 119 : 138) / price.length) },
+          ]}
         />
         <Text
+          maxFontSizeMultiplier={1.2}
           numberOfLines={1}
           style={[
             styles.change,

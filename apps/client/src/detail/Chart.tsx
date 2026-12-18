@@ -1,4 +1,4 @@
-import { useCallback, useId, useMemo, useState } from 'react';
+import { useCallback, useRef, useLayoutEffect, useId, useMemo, useState } from 'react';
 import { Platform, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
@@ -25,7 +25,7 @@ interface Props {
   onSelect: (point: Point | null) => void;
 }
 
-// A selection keeps the observations and scale from touch-down until release.
+// A selection keeps the observations and scale from gesture activation until release.
 type Selection = { points: Point[]; index: number };
 
 export function Chart({ points, preview, period, baseline, onSelect }: Props) {
@@ -34,6 +34,11 @@ export function Chart({ points, preview, period, baseline, onSelect }: Props) {
   const [width, setWidth] = useState(0);
   const [selection, setSelection] = useState<Selection | null>(null);
 
+  const latest = useRef(points);
+  const held = useRef<Selection | null>(null);
+  useLayoutEffect(() => {
+    latest.current = points;
+  }, [points]);
   const visible = selection?.points ?? points;
   const prices = useMemo(
     () => (visible.length ? visible.map((p) => p.priceMinor) : preview),
@@ -63,36 +68,46 @@ export function Chart({ points, preview, period, baseline, onSelect }: Props) {
   const labels = useMemo(() => tickLabels(visible, period, width), [visible, period, width]);
   const select = useCallback(
     (index: number) => {
-      const current = selection;
-      const series = current?.points ?? points;
+      const current = held.current;
+      const series = current?.points ?? latest.current;
       if (!series.length) return;
       const next = Math.max(0, Math.min(series.length - 1, index));
       if (current?.index === next) return;
       if (!current && !reduced && Platform.OS !== 'web')
         void Haptics.selectionAsync().catch(() => {});
-      setSelection({ points: series, index: next });
+      held.current = { points: series, index: next };
+      setSelection(held.current);
       onSelect(series[next]);
     },
-    [points, onSelect, reduced, selection],
+    [onSelect, reduced],
   );
   const clear = useCallback(() => {
+    held.current = null;
     setSelection(null);
     onSelect(null);
   }, [onSelect]);
+  const enabled = points.length > 0;
   const pan = useMemo(() => {
     const inspect = ({ x }: { x: number }) =>
-      select(Math.round((x / Math.max(1, width - 14)) * (visible.length - 1)));
+      select(
+        Math.round(
+          (x / Math.max(1, width - 14)) * ((held.current?.points ?? latest.current).length - 1),
+        ),
+      );
+    // Gesture registration stores these handlers. Only pointer events read the refs.
+    /* eslint-disable react-hooks/refs */
     return Gesture.Pan()
       .runOnJS(true)
-      .enabled(points.length > 0)
+      .enabled(enabled)
       .hitSlop({ left: -24 })
       .activeOffsetX([-4, 4])
       .failOffsetY([-10, 10])
       .maxPointers(1)
-      .onBegin(inspect)
+      .onStart(inspect)
       .onUpdate(inspect)
       .onFinalize(clear);
-  }, [width, visible.length, points.length, select, clear]);
+    /* eslint-enable react-hooks/refs */
+  }, [width, enabled, select, clear]);
   const markerWidth = period === '1W' ? 168 : 120;
   return (
     <Animated.View

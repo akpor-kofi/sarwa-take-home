@@ -15,7 +15,7 @@ Compose builds the Go API, starts PostgreSQL 17 and a local Durable Streams refe
 
 - The API listens on port 8080. Check `curl -f http://localhost:8080/health/ready`. PostgreSQL is bound to localhost on port 5447.
 - The app follows system appearance. Set `EXPO_PUBLIC_THEME=dark` or `light` in `apps/client/.env.local` for a fixed theme. Restart Metro after changes.
-- On a phone, use the same network and set `EXPO_PUBLIC_API_URL=http://<computer-lan-ip>:8080` if Expo cannot infer the host. Browser WebSockets accept localhost and 127.0.0.1. For other browser origins configure `WEB_ORIGIN` on the API.
+- On a phone, use the same network and set `EXPO_PUBLIC_API_URL=http://<computer-lan-ip>:8080` if Expo cannot infer the host. Browser WebSockets accept localhost and 127.0.0.1. For LAN browser access, set the frontend host and port before starting Compose, for example `WEB_ORIGIN=192.168.1.10:8081 pnpm dev`.
 - For a quick in-memory run without Docker use `cd apps/api && go run .` with Go 1.27.1 and `pnpm web` from the root in a second terminal. Server state resets on exit. The client cache survives.
 
 ## Try it
@@ -28,9 +28,9 @@ Compose builds the Go API, starts PostgreSQL 17 and a local Durable Streams refe
 ## Decisions and limits
 
 - **Delivery.** A single WebSocket accepts replacement symbol subscriptions. HTTP serves paged lists and chart snapshots. Quote updates carry a sequence so slower responses cannot overwrite a newer price. Reconnect refreshes history and current state without animating missed ticks.
-- **Simulation.** The holiday calendar is limited to the demo period. The clock starts at 3:30 pm New York time on December 18, 2026 and skips closed sessions. Prices are integer cents. The same deterministic path generates snapshots and historical points. The Go service can answer history requests directly while a separate consumer archives completed bars in Postgres. Durable Streams supplies replay for this consumer, outside the quote path. The file-backed reference server and local credentials are for development only.
+- **Simulation.** The holiday calendar is limited to the demo period. The clock starts at 3:30 pm New York time on December 18, 2026 and skips closed sessions. Prices are integer cents. The same deterministic path generates snapshots and historical points. The Go service can answer history requests directly while a separate consumer archives completed bars in Postgres. Durable Streams supplies replay for this consumer, outside the quote path. Postgres prunes minute bars after 14 days and daily closes after 13 months at session close. The file-backed reference server and local credentials are for development only.
 - **Local storage.** SQLite on native and IndexedDB on web cache the first 250 catalog rows reached, plus saved instruments. History has a separate 10 MiB serialized payload budget, evicted in write order. Database overhead, saved items and the current in-memory session are outside that budget. An unseen symbol or range can require connectivity.
-- **Watchlist.** Membership and pending changes are saved together. Newer intent wins over delayed acknowledgements. Transient failures retry. A rejected write restores the last confirmed state. The anonymous installation token lives in SecureStore on native and IndexedDB on web. There is no account recovery or cross-device login.
+- **Watchlist.** Membership and pending changes are saved together. Newer intent wins over delayed acknowledgements. Transient failures retry. A rejected write restores the last confirmed state. The anonymous installation token lives in SecureStore on native and IndexedDB on web. The demo caps new installations at 120 per minute per API process. There is no account recovery or cross-device login.
 - **Interface.** Both themes share the same typography, row geometry and chart gestures. The first eight company marks use the supplied design artwork. Other symbols use initials. Web uses a phone-width layout.
 
 ## Checks

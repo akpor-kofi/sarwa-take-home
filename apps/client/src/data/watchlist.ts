@@ -50,9 +50,13 @@ export class Watchlist {
     );
   }
 
-  async restore() {
-    this.rows = JSON.parse((await this.disk.read('ledger')) ?? '{}');
-    this.render();
+  restore() {
+    const operation = this.commits.then(async () => {
+      this.rows = JSON.parse((await this.disk.read('ledger')) ?? '{}');
+      this.render();
+    });
+    this.commits = operation.catch(() => {});
+    return operation;
   }
 
   private commit(change: (draft: Ledger) => void) {
@@ -121,7 +125,12 @@ export class Watchlist {
             rows[confirmed.symbol] = {
               ...row,
               confirmed,
-              pending: pending && pending.revision > confirmed.revision ? pending : undefined,
+              pending:
+                pending && pending.revision <= confirmed.revision
+                  ? pending.active === confirmed.active
+                    ? undefined
+                    : { ...pending, revision: confirmed.revision + 1 }
+                  : pending,
             };
           }
         });

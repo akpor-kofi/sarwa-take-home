@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"os"
 	"strconv"
@@ -28,13 +29,20 @@ func reject(w http.ResponseWriter, status int) {
 	reply(w, status, map[string]string{"error": http.StatusText(status)})
 }
 
+func unavailable(w http.ResponseWriter, operation string, err error) {
+	slog.Error(operation, "error", err)
+	reject(w, http.StatusServiceUnavailable)
+}
+
 func (s *server) router() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health/live", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(200) })
 	mux.HandleFunc("GET /health/ready", func(w http.ResponseWriter, r *http.Request) {
-		if s.db.pool != nil && s.db.pool.Ping(r.Context()) != nil {
-			reject(w, 503)
-			return
+		if s.db.pool != nil {
+			if err := s.db.pool.Ping(r.Context()); err != nil {
+				unavailable(w, "readiness", err)
+				return
+			}
 		}
 		w.WriteHeader(200)
 	})
@@ -135,7 +143,7 @@ func (s *server) history(w http.ResponseWriter, r *http.Request) {
 	}
 	h := q.history(p, since)
 	if err := s.db.readCloses(r.Context(), &h); err != nil {
-		reject(w, 503)
+		unavailable(w, "read closes", err)
 		return
 	}
 	reply(w, 200, h)
@@ -180,23 +188,33 @@ func (s *server) stream(w http.ResponseWriter, r *http.Request) {
 	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
 	var symbols []string
-	var last time.Time
+
+	last := time.Now()
+	sent := make(map[string]time.Time)
 	for {
+		snapshot := false
 		select {
 		case <-ctx.Done():
 			return
 		case symbols = <-updates:
+			// Every replacement subscription starts with a complete snapshot.
+			snapshot = true
+			clear(sent)
 		case <-ticker.C:
-			if len(symbols) == 0 && time.Since(last) < 10*time.Second {
+			if symbols == nil {
 				continue
 			}
 		}
 		quotes := *s.market.latest.Load()
 		batch := make([]stock, 0, len(symbols))
 		for _, key := range symbols {
-			if q, ok := quotes[key]; ok {
+			if q, ok := quotes[key]; ok && !q.At.Equal(sent[key]) {
+				sent[key] = q.At
 				batch = append(batch, q)
 			}
+		}
+		if !snapshot && len(batch) == 0 && time.Since(last) < 10*time.Second {
+			continue
 		}
 		deadline, stop := context.WithTimeout(ctx, 4*time.Second)
 		err = wsjson.Write(deadline, conn, map[string]any{"type": "quotes", "updates": batch})

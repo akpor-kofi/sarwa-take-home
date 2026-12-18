@@ -15,7 +15,7 @@ function useBootstrap() {
 
 export function useMarket(): Market {
   useBootstrap();
-  return useStore(useShallow(({ quotes, hydrated, ...market }) => market));
+  return useStore(useShallow(({ quotes, ...market }) => market));
 }
 
 export function useStock(symbol: string) {
@@ -23,7 +23,25 @@ export function useStock(symbol: string) {
   useEffect(() => {
     if (symbol) return observe(symbol);
   }, [symbol]);
+  return useQuote(symbol);
+}
+
+export function useQuote(symbol: string) {
   return useStore((state) => state.quotes[symbol]);
+}
+
+export function useConnecting() {
+  const pending = useStore((state) => state.status !== 'online');
+  const [waited, setWaited] = useState(false);
+  useEffect(() => {
+    if (!pending) return;
+    const timer = setTimeout(() => setWaited(true), 2000);
+    return () => {
+      clearTimeout(timer);
+      setWaited(false);
+    };
+  }, [pending]);
+  return pending && waited;
 }
 
 export function useWatchStocks() {

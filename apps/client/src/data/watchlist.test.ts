@@ -41,7 +41,7 @@ function fixture(save: (token: string, item: Entry) => Promise<Entry>) {
     async register() {
       return { token: 'id' };
     },
-    async watchlist() {
+    async watchlist(): Promise<{ items: Entry[] }> {
       return { items: [] };
     },
   };
@@ -160,4 +160,41 @@ test('a reset demo server receives existing favourites with a fresh installation
   next.pause();
   assert.deepEqual(sent, ['id', 'replacement']);
   assert.equal(f.members()[0].symbol, apple.symbol);
+});
+
+test('a tap during restore follows the saved membership', async () => {
+  const f = fixture(async (_, entry) => entry);
+  const first = f.create();
+  await first.toggle(apple);
+  await setImmediate();
+  first.pause();
+  const second = f.create();
+  await Promise.all([second.restore(), second.toggle(apple)]);
+  await setImmediate();
+  assert.equal(f.members().length, 0);
+  second.pause();
+});
+test('a restored credential rebases a pending save above an older server removal', async () => {
+  const sent: Entry[] = [];
+  const f = fixture(async (_, entry) => {
+    sent.push(entry);
+    return entry;
+  });
+  f.remote.watchlist = async () => ({
+    items: [
+      {
+        symbol: 'AAPL',
+        revision: 9,
+        active: false,
+        addedAt: apple.quotedAt,
+        referencePriceMinor: 0,
+      },
+    ],
+  });
+  const ledger = f.create();
+  await ledger.toggle(apple);
+  await setImmediate();
+  assert.equal(sent[0].revision, 10);
+  assert.equal(f.members()[0].symbol, 'AAPL');
+  ledger.pause();
 });
