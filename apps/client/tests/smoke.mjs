@@ -1,4 +1,5 @@
 // Run after an Expo web export, with the API available at the configured URL.
+import { checkPrices } from './prices.mjs';
 import { checkOffline } from './offline.mjs';
 import { chromium } from 'playwright-core';
 import assert from 'node:assert/strict';
@@ -107,6 +108,7 @@ async function checkLoading() {
 page.setDefaultTimeout(12000);
 try {
   await checkLoading();
+  await checkPrices(browser, 'http://127.0.0.1:' + server.address().port);
   await checkOffline(browser, 'http://127.0.0.1:' + server.address().port);
   await page.goto('http://127.0.0.1:' + server.address().port);
   await text('Apple').waitFor();

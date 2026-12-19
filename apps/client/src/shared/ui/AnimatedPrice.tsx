@@ -1,6 +1,27 @@
 import { memo, useLayoutEffect, useRef } from 'react';
-import { StyleSheet, Text, View, type StyleProp, type TextStyle } from 'react-native';
+import { Platform, StyleSheet, Text, View, type StyleProp, type TextStyle } from 'react-native';
 import Animated, { FadeInDown, FadeInUp, useReducedMotion } from 'react-native-reanimated';
+
+// React Native Web compiles these keyframes to CSS. Keep the incoming digit
+// inside its line box throughout the transition, including on rapid updates.
+function webMotion(offset: string) {
+  return {
+    animationDuration: '180ms',
+    animationTimingFunction: 'ease-out',
+    animationKeyframes: {
+      from: { transform: `translateY(${offset})`, opacity: 0.75 },
+      to: { transform: 'translateY(0)', opacity: 1 },
+    },
+  };
+}
+
+const web =
+  Platform.OS === 'web'
+    ? StyleSheet.create({
+        up: { ...webMotion('8%'), textAlign: 'center' },
+        down: { ...webMotion('-8%'), textAlign: 'center' },
+      })
+    : null;
 
 type Props = {
   text: string;
@@ -23,8 +44,10 @@ export const AnimatedPrice = memo(function AnimatedPrice({
   }, [text]);
   const { textAlign, width, height, ...font } = StyleSheet.flatten(style) ?? {};
   const dy = (font.lineHeight ?? font.fontSize ?? 16) * (amount(text) >= amount(old) ? 1 : -1);
-  const enter =
-    dy > 0
+  const digitWidth = (font.fontSize ?? 16) * 0.64;
+  const enter = web
+    ? undefined
+    : dy > 0
       ? FadeInDown.duration(220).withInitialValues({ transform: [{ translateY: dy }] })
       : FadeInUp.duration(220).withInitialValues({ transform: [{ translateY: dy }] });
   return (
@@ -43,8 +66,23 @@ export const AnimatedPrice = memo(function AnimatedPrice({
     >
       {Array.from(text, (char, i) => {
         const place = text.length - i;
-        const changed = animate && !reduced && char !== old.at(-place) && /\d/.test(char);
+        const digit = /\d/.test(char);
+        const changed = animate && !reduced && digit && char !== old.at(-place);
         const key = place + char;
+        if (web && digit) {
+          return (
+            <Text
+              key={key}
+              style={[
+                font,
+                { width: digitWidth, textAlign: 'center' },
+                changed && (dy > 0 ? web.up : web.down),
+              ]}
+            >
+              {char}
+            </Text>
+          );
+        }
         return changed ? (
           <Animated.Text
             key={key}
