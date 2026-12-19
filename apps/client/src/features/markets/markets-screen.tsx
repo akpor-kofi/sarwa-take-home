@@ -9,6 +9,7 @@ import Animated, {
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/shared/ui';
+import { Unavailable } from '@/shared/ui/Unavailable';
 import { Trace } from '@/shared/ui/Trace';
 import { useMarkets, type Tab } from './hooks/use-markets';
 import { EmptyWatchlist } from './sections/empty-watchlist';
@@ -89,11 +90,15 @@ export function MarketsScreen() {
   const inactive = t.dark ? '#C0C9C5' : '#56635D';
   const emphasis = t.dark ? '#A6E8C8' : '#085642';
 
+  const unavailable =
+    tab === 'all' && !term && !market.symbols.length && !!market.error && !market.loading;
   let empty: ReactElement | undefined;
   if (emptyWatchlist) empty = <EmptyWatchlist onBrowse={() => choose('all')} />;
   else if (tab === 'watchlist' && !term)
     empty = <Skeletons count={Math.min(market.watchlist.length, 8)} />;
   else if (tab === 'all' && market.loading) empty = <Skeletons />;
+  else if (unavailable)
+    empty = <Unavailable retry={refresh} offline={market.status !== 'online'} />;
   else if (tab === 'all' && market.error)
     empty = (
       <View style={styles.notice}>
@@ -158,14 +163,18 @@ export function MarketsScreen() {
       />
 
       <Animated.View style={[styles.header, { backgroundColor: t.bg }, headerStyle]}>
-        <MarketSearch
-          width={width}
-          top={top}
-          collapse={collapse}
-          query={query}
-          onChange={changeQuery}
-          onClose={closeSearch}
-        />
+        {unavailable ? (
+          <Text style={[styles.title, { top: top + 10, color: t.ink }]}>Markets</Text>
+        ) : (
+          <MarketSearch
+            width={width}
+            top={top}
+            collapse={collapse}
+            query={query}
+            onChange={changeQuery}
+            onClose={closeSearch}
+          />
+        )}
         <Animated.View
           accessibilityRole="tablist"
           style={[styles.capsule, { backgroundColor: t.track }, capsuleStyle]}

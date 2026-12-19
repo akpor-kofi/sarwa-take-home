@@ -5,19 +5,25 @@ import type { Period, Point, Stock } from '@/shared/data/types';
 import { money } from '@/shared/format/money';
 import { useHistory } from '@/shared/hooks/use-history';
 import { AnimatedPrice, Logo, useTheme } from '@/shared/ui';
+import { Unavailable } from '@/shared/ui/Unavailable';
 import { changeLabel, periods } from '../model/measurements';
 import { bold, regular, styles } from '../styles';
 import { Chart } from './chart';
 import { HistoryLoading, QuoteLoading, Placeholder } from './loading';
 
+const unavailableTitle: Record<Period, string> = {
+  '1D': 'Today’s chart unavailable',
+  '1W': 'Weekly chart unavailable',
+  '1M': 'Monthly chart unavailable',
+  YTD: 'Year-to-date chart unavailable',
+  '1Y': 'Yearly chart unavailable',
+};
+
 export function Quote({ stock }: { stock?: Stock }) {
   const t = useTheme();
   const [period, setPeriod] = useState<Period>('1D');
   const [picked, setPicked] = useState<Point | null>(null);
-  const { points, baselineMinor, loading, error, refresh } = useHistory(
-    stock?.symbol ?? '',
-    period,
-  );
+  const { points, baselineMinor, loading, refresh } = useHistory(stock?.symbol ?? '', period);
   const price = picked?.priceMinor ?? stock?.priceMinor ?? 0;
   const baseline =
     period === '1D' ? (stock?.previousCloseMinor ?? 0) : points.length ? baselineMinor : 0;
@@ -88,9 +94,7 @@ export function Quote({ stock }: { stock?: Stock }) {
       ) : !stock || loading ? (
         <HistoryLoading />
       ) : (
-        <Pressable accessibilityRole="button" style={styles.notice} onPress={refresh}>
-          <Text style={{ color: t.muted }}>{(error ?? 'No history available') + ' · Retry'}</Text>
-        </Pressable>
+        <Unavailable chart title={unavailableTitle[period]} retry={refresh} />
       )}
       <View style={styles.periods}>
         <Animated.View
