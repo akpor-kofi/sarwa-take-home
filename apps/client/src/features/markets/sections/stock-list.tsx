@@ -1,7 +1,7 @@
 import { AnimatedLegendList } from '@legendapp/list/reanimated';
 import { memo, useCallback, useLayoutEffect, useMemo, useRef, type ReactElement } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
-import { useAnimatedScrollHandler, type SharedValue } from 'react-native-reanimated';
+import { Platform, StyleSheet, View, type ScrollViewProps } from 'react-native';
+import Animated, { useAnimatedScrollHandler, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { WatchItem } from '@/shared/data/types';
 import { ROW, StockRow } from './stock-row';
@@ -11,6 +11,12 @@ const hidden = Platform.OS === 'web' ? { opacity: 0, visibility: 'hidden' } : { 
 const keyOf = (symbol: string) => symbol;
 const rowHeight = () => ROW;
 const viewability = { itemVisiblePercentThreshold: 10 };
+
+// Legend List passes zero to the inner scroll view. On web that suppresses
+// intermediate events, freezing both the collapsing title and row recycling.
+function renderWebScroll(props: ScrollViewProps) {
+  return <Animated.ScrollView {...props} scrollEventThrottle={1} />;
+}
 
 interface Props {
   active: boolean;
@@ -84,6 +90,7 @@ export const StockList = memo(function StockList({
         ListEmptyComponent={empty}
         ListFooterComponent={footer}
         contentContainerStyle={{ paddingTop: top, paddingBottom: bottom + 32 }}
+        renderScrollComponent={Platform.OS === 'web' ? renderWebScroll : undefined}
         onScroll={onScroll}
         scrollEventThrottle={16}
         scrollEnabled={active && (mode === 'all' || symbols.length > 0)}
