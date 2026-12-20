@@ -1,4 +1,5 @@
 // Run after an Expo web export, with the API available at the configured URL.
+import { checkSearch } from './search.mjs';
 import { checkScroll } from './scroll.mjs';
 import { checkPrices } from './prices.mjs';
 import { checkOffline } from './offline.mjs';
@@ -109,6 +110,7 @@ async function checkLoading() {
 page.setDefaultTimeout(12000);
 try {
   await checkLoading();
+  await checkSearch(browser, 'http://127.0.0.1:' + server.address().port);
   await checkScroll(browser, 'http://127.0.0.1:' + server.address().port);
   await checkPrices(browser, 'http://127.0.0.1:' + server.address().port);
   await checkOffline(browser, 'http://127.0.0.1:' + server.address().port);

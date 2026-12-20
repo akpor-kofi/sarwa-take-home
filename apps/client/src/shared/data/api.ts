@@ -1,3 +1,4 @@
+import { pageSize } from './search';
 import { apiURL } from './backend';
 import type { History, Period, Stock, WatchItem } from './types';
 
@@ -19,8 +20,17 @@ export class HttpError extends Error {
   }
 }
 
-async function request<T>(path: string, token?: string, method = 'GET', body?: Entry): Promise<T> {
-  const controller = new AbortController();
+interface RequestOptions {
+  token?: string;
+  method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
+  body?: Entry;
+  controller?: AbortController;
+}
+
+async function request<T>(
+  path: string,
+  { token, method = 'GET', body, controller = new AbortController() }: RequestOptions = {},
+): Promise<T> {
   const timer = setTimeout(() => controller.abort(), 8000);
   try {
     const response = await fetch(apiURL + '/v1' + path, {
@@ -39,9 +49,10 @@ async function request<T>(path: string, token?: string, method = 'GET', body?: E
   }
 }
 
-export function stocks(query: string, cursor: string) {
+export function stocks(query: string, cursor: string, controller: AbortController) {
   return request<Page>(
-    `/stocks?limit=25&cursor=${encodeURIComponent(cursor)}&query=${encodeURIComponent(query)}`,
+    `/stocks?limit=${pageSize}&cursor=${encodeURIComponent(cursor)}&query=${encodeURIComponent(query)}`,
+    { controller },
   );
 }
 export function symbols(names: string[]) {
@@ -54,12 +65,11 @@ export function history(symbol: string, period: Period, since?: string) {
     `/stocks/${encodeURIComponent(symbol)}/history?period=${period}${suffix}`,
   );
 }
-export const register = () => request<{ token: string }>('/installations', undefined, 'POST');
-export const watchlist = (token: string) => request<{ items: Entry[] }>('/watchlist', token);
+export const register = () => request<{ token: string }>('/installations', { method: 'POST' });
+export const watchlist = (token: string) => request<{ items: Entry[] }>('/watchlist', { token });
 export const save = (token: string, entry: Entry) =>
-  request<Entry>(
-    '/watchlist/' + encodeURIComponent(entry.symbol),
+  request<Entry>('/watchlist/' + encodeURIComponent(entry.symbol), {
     token,
-    entry.active ? 'PUT' : 'DELETE',
-    entry,
-  );
+    method: entry.active ? 'PUT' : 'DELETE',
+    body: entry,
+  });

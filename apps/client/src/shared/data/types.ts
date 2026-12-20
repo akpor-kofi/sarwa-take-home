@@ -37,11 +37,12 @@ export interface Market {
   loading: boolean;
   loadingMore: boolean;
   hasMore: boolean;
+  savedResults: boolean;
   status: Connection;
   error: string | null;
   loadMore: () => void;
   refresh: () => void;
   setSaved: (stock: Stock, saved: boolean) => void;
   setVisible: (symbols: string[]) => void;
-  setSearch: (query: string) => void;
+  setSearch: (query: string | null) => void;
 }

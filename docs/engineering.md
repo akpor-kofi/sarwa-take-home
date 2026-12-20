@@ -28,6 +28,23 @@ The scroll-linked title runs on the UI thread via Reanimated. Press handling and
 
 In a separate development run on the same simulator with 100 stocks and two saved, the median longest JS frame gap on return to All fell from 62 to 17 ms over three trials per version. React Profiler measured 75 to 4 ms of cumulative render time in the first 450 ms. Search went from 101 to 34 ms between the first animation sample and halfway open. That last measure excludes keyboard readiness.
 
+### Post-submission follow-up · Search with partial data
+
+Typing `Apple AAPL` used to show Apple briefly, then lose it when the server answered. The client searched name first and the API searched ticker first. The [client](../apps/client/src/shared/data/search.ts) and [Go API](../apps/api/internal/market/snapshot.go) now require every word to match somewhere in the ticker or company name, in either order.
+
+The **All** tab searches loaded names immediately and queries the full catalog after 180 ms of inactivity. A disconnected price feed alone doesn’t block HTTP. If HTTP fails, the list labels saved matches, keeps them pageable and preserves your place through a failed retry. Watchlist search stays local.
+
+I tried restricting search to the first 250 loaded stocks. That missed matches in 13 of 16 test queries with 10,000 stocks. Instead, the client normalizes names and tickers when they change and returns 25 **matches** at a time. A rare query can still scan every loaded name. Offline discovery across the entire catalog would require keeping a complete directory on the device.
+
+| 10,000 loaded stocks | Mean of per-run response p95 | JS allocated per run | Mean of per-run UI interval p95 |
+| --- | ---: | ---: | ---: |
+| Original search, 2 runs | 49.0 ms | 329.4 MiB | 39.2 ms |
+| Updated search, 4 runs | 27.6 ms | 149.6 MiB | 39.0 ms |
+
+Each [run](search-runs.csv) used 60 scripted edits about 82 ms apart, with scrolling and three quotes updating each second on an iPhone 17 Pro simulator (iOS 26.2, release Hermes). Response spans the search handler through the first JS frame after list layout. Keyboard input and pixel presentation are outside that interval. Allocations include temporary objects. Scroll timing varied, and the UI intervals showed no clear improvement.
+
+The [browser regression test](../apps/client/tests/search.mjs) covers cancellation, reconnects, late quotes and paging through saved matches. Use the [local API and client together](running.md#checks) to test this follow-up.
+
 ## What survives a restart?
 
 | Data | Policy |

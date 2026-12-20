@@ -2,6 +2,7 @@ import { Alert, AppState, Platform } from 'react-native';
 import { create } from 'zustand';
 import * as api from './api';
 import * as storage from './storage';
+import { StockIndex } from './search';
 import { Feed } from './stream';
 import { Watchlist } from './watchlist';
 import type { Market, Stock } from './types';
@@ -11,8 +12,11 @@ interface State extends Market {
 }
 let query = '';
 let cursor: string | null = '';
-let requestID = 0;
-let debounce: ReturnType<typeof setTimeout>;
+const index = new StockIndex();
+let savedPage: { offset: number; exclude?: Set<string> } | undefined;
+let searchingAll = true;
+let pending: AbortController | undefined;
+let debounce: ReturnType<typeof setTimeout> | undefined;
 let visible: string[] | undefined;
 let catalog: string[] = [];
 let nextPage: string | null = '';
@@ -27,6 +31,7 @@ export const useStore = create<State>((set, get) => ({
   loading: true,
   loadingMore: false,
   hasMore: false,
+  savedResults: false,
   status: 'connecting',
   error: null,
   setSaved: (stock, saved) => void ledger.setSaved(stock, saved),
@@ -36,48 +41,60 @@ export const useStore = create<State>((set, get) => ({
     ledger.resume();
   },
   loadMore: () => {
-    if (!get().loadingMore && !get().loading && cursor) void fetchPage(true);
+    if (get().loadingMore || get().loading) return;
+    if (get().savedResults) {
+      if (!savedPage) return;
+      const { offset, exclude } = savedPage;
+      showSavedMatches(get().symbols, offset, exclude);
+    } else if (cursor) void fetchPage(true);
   },
   setVisible: (names) => {
     visible = names;
     subscribe();
   },
   setSearch: (term) => {
+    // A hidden All tab keeps its viewport, but must not issue searches.
+    const wasActive = searchingAll;
+    searchingAll = term !== null;
+    if (term === null) {
+      if (query) cancelPage();
+      return;
+    }
     const next = term.trim();
-    if (query === next) return;
+    if (query === next && (wasActive || !query)) return;
+    cancelPage();
     query = next;
-    requestID++;
-    clearTimeout(debounce);
-    cursor = next ? '' : nextPage;
-    const { quotes } = get();
-    const needle = next.toLowerCase();
-    const symbols = next
-      ? Object.keys(quotes).filter((symbol) =>
-          (quotes[symbol].name + ' ' + symbol).toLowerCase().includes(needle),
-        )
-      : catalog;
+    cursor = next ? null : nextPage;
+    const local = next ? index.page(next) : null;
+    savedPage = undefined;
     set({
-      symbols,
+      symbols: local?.symbols ?? catalog,
       loading: true,
       loadingMore: false,
+      savedResults: false,
       hasMore: false,
       error: null,
     });
-    debounce = setTimeout(() => void fetchPage(false), next ? 180 : 0);
+    if (!next) return void fetchPage(false);
+    debounce = setTimeout(() => {
+      debounce = undefined;
+      void fetchPage(false);
+    }, 180);
   },
 }));
 const { getState: get, setState: set } = useStore;
 
 function merge(items: Stock[]) {
-  const quotes = { ...get().quotes };
-  let changed = false;
+  const current = get().quotes;
+  let quotes = current;
   for (const item of items) {
     const existing = quotes[item.symbol];
     if (existing && existing.sequence >= item.sequence) continue;
-    changed = true;
+    if (quotes === current) quotes = { ...current };
+    index.update(item, existing);
     quotes[item.symbol] = item;
   }
-  if (changed) {
+  if (quotes !== current) {
     dirty = true;
     set({ quotes });
   }
@@ -100,7 +117,10 @@ const feed = new Feed(merge, (status) => {
   set({ status });
   if (status === 'online') {
     ledger.resume();
-    if (last === 'offline' || (!get().symbols.length && !get().loading)) void fetchPage(false);
+    // Successful HTTP search results remain valid across socket reconnects.
+    const { savedResults, symbols, loading } = get();
+    const needsRefresh = query ? savedResults : last === 'offline' || (!symbols.length && !loading);
+    if (needsRefresh) void fetchPage(false);
     void refreshFavourites();
   } else flush();
 });
@@ -138,16 +158,38 @@ async function refreshFavourites() {
   }
 }
 
+function showSavedMatches(existing: string[], offset: number, exclude?: Set<string>) {
+  const page = index.page(query, offset, exclude);
+  savedPage = page.next === null ? undefined : { offset: page.next, exclude };
+  set({
+    symbols: existing.concat(page.symbols),
+    savedResults: true,
+    hasMore: !!savedPage,
+    loading: false,
+    loadingMore: false,
+    error: 'Couldn’t search all stocks.',
+  });
+}
+
+function cancelPage() {
+  clearTimeout(debounce);
+  debounce = undefined;
+  pending?.abort();
+  pending = undefined;
+}
+
 async function fetchPage(append: boolean) {
-  const id = ++requestID;
+  if (pending || debounce !== undefined || (!searchingAll && query)) return;
+  const request = new AbortController();
+  pending = request;
   set({
     loadingMore: append,
     loading: !append && !get().symbols.length,
     error: null,
   });
   try {
-    const page = await api.stocks(query, append ? (cursor ?? '') : '');
-    if (id !== requestID) return;
+    const page = await api.stocks(query, append ? (cursor ?? '') : '', request);
+    if (request !== pending) return;
     merge(page.items);
     const preserve =
       !append &&
@@ -160,12 +202,14 @@ async function fetchPage(append: boolean) {
     const keys = preserve ? get().symbols : append ? get().symbols.concat(incoming) : incoming;
     if (!preserve) cursor = page.nextCursor;
     if (!query) {
-      catalog = keys.slice(0, 250);
-      nextPage = keys.length > 250 ? '250' : cursor;
+      catalog = keys;
+      nextPage = cursor;
       dirty = true;
     }
+    savedPage = undefined;
     set({
       symbols: keys,
+      savedResults: false,
       loading: false,
       loadingMore: false,
       hasMore: !!cursor,
@@ -173,12 +217,24 @@ async function fetchPage(append: boolean) {
     subscribe();
     if (!append && !query) flush();
   } catch {
-    if (id !== requestID) return;
-    set({
-      loading: false,
-      loadingMore: false,
-      error: append ? 'Reconnect to load more stocks.' : 'Unable to refresh stocks.',
-    });
+    if (request !== pending) return;
+    if (get().savedResults && get().symbols.length) {
+      // A failed refresh should not discard previously browsed saved pages.
+      set({ loading: false, loadingMore: false, error: 'Couldn’t search all stocks.' });
+    } else if (query) {
+      // Remote cursors are catalog offsets. Never reuse one for saved matches.
+      const existing = append ? get().symbols : [];
+      showSavedMatches(existing, 0, append ? new Set(existing) : undefined);
+    } else {
+      set({
+        loading: false,
+        loadingMore: false,
+        hasMore: !!cursor,
+        error: append ? 'Reconnect to load more stocks.' : 'Unable to refresh stocks.',
+      });
+    }
+  } finally {
+    if (request === pending) pending = undefined;
   }
 }
 
@@ -193,8 +249,8 @@ function flush() {
   dirty = false;
   const { quotes, watchlist } = get();
   const snapshot: Snapshot = {
-    stocks: catalog.map((s) => quotes[s]),
-    next: nextPage,
+    stocks: catalog.slice(0, 250).map((s) => quotes[s]),
+    next: catalog.length > 250 ? '250' : nextPage,
     favourites: watchlist.flatMap((w) => (quotes[w.symbol] ? [quotes[w.symbol]] : [])),
   };
   void storage.write('snapshot', JSON.stringify(snapshot)).catch(() => {
@@ -214,8 +270,11 @@ export async function start() {
     if (cached) {
       merge([...cached.stocks, ...cached.favourites]);
       catalog = cached.stocks.map((s) => s.symbol);
-      cursor = nextPage = cached.next;
-      if (!query) set({ symbols: catalog, loading: false, hasMore: !!cursor });
+      nextPage = cached.next;
+      if (!query) {
+        cursor = nextPage;
+        set({ symbols: catalog, loading: false, hasMore: !!cursor });
+      }
     }
   } catch {
     /* Network bootstrap can replace an unreadable quote cache. */
@@ -233,6 +292,7 @@ export async function start() {
   AppState.addEventListener('change', (state) => {
     if (state === 'active') resume();
     else {
+      cancelPage();
       feed.stop();
       ledger.pause();
       flush();

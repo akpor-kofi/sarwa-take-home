@@ -119,11 +119,20 @@ export function MarketsScreen() {
 
   const footer = market.loadingMore ? (
     <Trace />
+  ) : market.savedResults && market.symbols.length > 0 ? (
+    <Pressable
+      accessibilityRole="button"
+      onPress={refresh}
+      style={{ width, alignItems: 'center', padding: 18, gap: 4 }}
+    >
+      <Text style={[styles.noticeText, { color: t.muted }]}>Showing saved matches</Text>
+      <Text style={[styles.retry, { color: emphasis }]}>Try again</Text>
+    </Pressable>
   ) : market.error && market.symbols.length && market.hasMore ? (
     <Pressable
       accessibilityRole="button"
       onPress={loadMore}
-      style={{ alignItems: 'center', padding: 18 }}
+      style={{ width, alignItems: 'center', padding: 18, gap: 4 }}
     >
       <Text style={[styles.retry, { color: emphasis }]}>Retry loading more</Text>
     </Pressable>

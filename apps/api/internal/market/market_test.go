@@ -85,3 +85,20 @@ func TestClosesAcrossWeekend(t *testing.T) {
 		t.Fatal("published a future close")
 	}
 }
+
+func TestSearch(t *testing.T) {
+	m := New(epoch, 100, 42)
+	m.Tick(epoch)
+	s := m.Snapshot()
+	for _, query := range []string{"apple AAPL", "  AaPL   APPLE ", "app", "apl"} {
+		items, _ := s.Page(0, 1, query, nil)
+		if len(items) != 1 || items[0].Symbol != "AAPL" {
+			t.Errorf("expected AAPL for %q", query)
+		}
+	}
+	for _, query := range []string{"Apple tsla", "%", "_"} {
+		if items, _ := s.Page(0, 25, query, nil); len(items) != 0 {
+			t.Errorf("unexpected match for %q", query)
+		}
+	}
+}

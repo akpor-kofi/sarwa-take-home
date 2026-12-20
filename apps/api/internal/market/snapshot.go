@@ -21,7 +21,7 @@ func (s Snapshot) Size() int { return len(s.symbols) }
 
 // Page returns the catalog offset of the next match, or zero at the end.
 func (s Snapshot) Page(cursor, limit int, query string, selected map[string]bool) ([]Quote, int) {
-	filter := strings.ToLower(strings.TrimSpace(query))
+	terms := strings.Fields(strings.ToLower(query))
 	items := make([]Quote, 0, limit)
 	for i := cursor; i < len(s.symbols); i++ {
 		key := s.symbols[i]
@@ -29,7 +29,7 @@ func (s Snapshot) Page(cursor, limit int, query string, selected map[string]bool
 		if len(selected) > 0 && !selected[key] {
 			continue
 		}
-		if filter != "" && !strings.Contains(strings.ToLower(q.Symbol+" "+q.Name), filter) {
+		if len(terms) > 0 && !matches(q, terms) {
 			continue
 		}
 		if len(items) == limit {
@@ -38,4 +38,14 @@ func (s Snapshot) Page(cursor, limit int, query string, selected map[string]bool
 		items = append(items, q)
 	}
 	return items, 0
+}
+
+func matches(q Quote, terms []string) bool {
+	label := strings.ToLower(q.Symbol + " " + q.Name)
+	for _, term := range terms {
+		if !strings.Contains(label, term) {
+			return false
+		}
+	}
+	return true
 }

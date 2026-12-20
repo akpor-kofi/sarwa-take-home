@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { matches, searchLabel, searchTerms } from '@/shared/data/search';
 import { useMarket, useWatchStocks } from '@/shared/hooks/use-market';
 import { usePreference } from '@/shared/hooks/use-preference';
 import { watchlistSummary, type WatchPeriod } from '../model/watchlist-summary';
@@ -16,17 +17,16 @@ export function useMarkets(compact: boolean) {
     [market.watchlist],
   );
 
-  const term = query.trim().toLowerCase();
+  const term = query.trim();
   const watchSymbols = useMemo(() => {
-    return watched
-      .filter((s) => !term || (s.name + ' ' + s.symbol).toLowerCase().includes(term))
-      .map((s) => s.symbol);
+    const terms = searchTerms(term);
+    return watched.filter((s) => !term || matches(searchLabel(s), terms)).map((s) => s.symbol);
   }, [term, watched]);
   const emptyWatchlist = tab === 'watchlist' && market.watchlist.length === 0;
 
   const summary = watched.length ? watchlistSummary(watched, references, period, compact) : null;
   function selectTab(next: Tab) {
-    if (next === 'all') market.setSearch(query);
+    market.setSearch(next === 'all' ? query : null);
     setTab(next);
   }
   function changeQuery(text: string) {
@@ -35,7 +35,7 @@ export function useMarkets(compact: boolean) {
   }
   function closeSearch() {
     setQuery('');
-    market.setSearch('');
+    if (tab === 'all') market.setSearch('');
   }
   return {
     market,

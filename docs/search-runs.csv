@@ -1,0 +1,7 @@
+variant,run,edits,response_p95_ms,js_interval_p95_ms,ui_interval_p95_ms,allocated_mib,collections
+baseline,1,60,50.713,34.217,42.357,331.15,93
+baseline,2,60,47.224,34.95,36.071,327.57,89
+updated,1,60,29.176,23.728,38.225,151.12,44
+updated,2,60,26.124,21.902,40.774,149.57,40
+updated,3,60,28.714,22.36,38.847,148.98,41
+updated,4,60,26.341,22.564,38.096,148.78,40
