@@ -10,6 +10,7 @@ import {
   Inter_700Bold,
 } from '@expo-google-fonts/inter';
 import { useTheme } from '@/shared/ui';
+import { layout } from '@/shared/ui/foundations';
 
 export default function Layout() {
   const theme = useTheme();
@@ -27,7 +28,7 @@ export default function Layout() {
           flex: 1,
           alignSelf: 'center',
           width: '100%',
-          maxWidth: Platform.OS === 'web' ? 520 : undefined,
+          maxWidth: Platform.OS === 'web' ? layout.maxWidth : undefined,
         }}
       >
         {(ready || error) && (
