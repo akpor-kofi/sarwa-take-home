@@ -5,8 +5,15 @@ import marks from './marks.json';
 import { logoSource } from './logos';
 import { useTheme } from './theme';
 import { linePath } from './line';
+import { fixed, font, layout } from './foundations';
 
-export const Logo = memo(function Logo({ symbol, size = 40 }: { symbol: string; size?: number }) {
+export const Logo = memo(function Logo({
+  symbol,
+  size = layout.logoSize,
+}: {
+  symbol: string;
+  size?: number;
+}) {
   const mark = Object.hasOwn(marks, symbol) ? marks[symbol as keyof typeof marks] : undefined;
   const asset = logoSource(symbol);
   return (
@@ -16,7 +23,7 @@ export const Logo = memo(function Logo({ symbol, size = 40 }: { symbol: string; 
         width: size,
         height: size,
         borderRadius: size / 2,
-        backgroundColor: '#F3F5F4',
+        backgroundColor: fixed.disc,
         alignItems: 'center',
         justifyContent: 'center',
       }}
@@ -37,7 +44,7 @@ export const Logo = memo(function Logo({ symbol, size = 40 }: { symbol: string; 
       ) : (
         <Text
           allowFontScaling={false}
-          style={{ color: '#073E32', fontFamily: 'Inter_700Bold', fontSize: size * 0.32 }}
+          style={{ color: fixed.initials, fontFamily: font.bold, fontSize: size * 0.32 }}
         >
           {symbol.slice(0, 2)}
         </Text>
@@ -49,8 +56,8 @@ export const Logo = memo(function Logo({ symbol, size = 40 }: { symbol: string; 
 export const Sparkline = memo(function Sparkline({
   values,
   baseline,
-  width = 73,
-  height = 36,
+  width = layout.sparkWidth,
+  height = layout.sparkHeight,
 }: {
   values: readonly number[];
   baseline: number;

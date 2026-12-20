@@ -1,12 +1,13 @@
 import { memo, useLayoutEffect, useRef } from 'react';
 import { Platform, StyleSheet, Text, View, type StyleProp, type TextStyle } from 'react-native';
 import Animated, { FadeInDown, FadeInUp, useReducedMotion } from 'react-native-reanimated';
+import { duration } from './foundations';
 
 // React Native Web compiles these keyframes to CSS. Keep the incoming digit
 // inside its line box throughout the transition, including on rapid updates.
 function webMotion(offset: string) {
   return {
-    animationDuration: '180ms',
+    animationDuration: `${duration.webPrice}ms`,
     animationTimingFunction: 'ease-out',
     animationKeyframes: {
       from: { transform: `translateY(${offset})`, opacity: 0.75 },
@@ -48,8 +49,8 @@ export const AnimatedPrice = memo(function AnimatedPrice({
   const enter = web
     ? undefined
     : dy > 0
-      ? FadeInDown.duration(220).withInitialValues({ transform: [{ translateY: dy }] })
-      : FadeInUp.duration(220).withInitialValues({ transform: [{ translateY: dy }] });
+      ? FadeInDown.duration(duration.price).withInitialValues({ transform: [{ translateY: dy }] })
+      : FadeInUp.duration(duration.price).withInitialValues({ transform: [{ translateY: dy }] });
   return (
     <View
       accessible

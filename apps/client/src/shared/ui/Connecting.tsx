@@ -16,12 +16,13 @@ import Animated, {
 import Svg, { Path } from 'react-native-svg';
 import { useStore } from '../data/state';
 import { useTheme } from './theme';
+import { duration, fixed, font, layout, radius, space, typography } from './foundations';
 
 const label = 'Connecting';
-const cycle = 2650;
+const cycle = duration.connecting;
 
 function Link({ phase, right = false }: { phase: SharedValue<number>; right?: boolean }) {
-  const { dark } = useTheme();
+  const { link } = useTheme();
   const style = useAnimatedStyle(() => {
     const gap = interpolate(phase.value, [0, 0.24, 0.73, 1], [1, 0, 0, 1]);
     return {
@@ -35,7 +36,7 @@ function Link({ phase, right = false }: { phase: SharedValue<number>; right?: bo
         <Path
           d={right ? 'M14 8h3a4 4 0 0 1 0 8h-3M17 12h-5' : 'M12 8H9a4 4 0 0 0 0 8h3M9 12h5'}
           fill="none"
-          stroke={dark ? '#95E4C5' : '#07634E'}
+          stroke={link}
           strokeWidth={2.1}
           strokeLinecap="round"
         />
@@ -47,22 +48,20 @@ function Link({ phase, right = false }: { phase: SharedValue<number>; right?: bo
 function Letter({
   phase,
   index,
-  dark,
+  base,
+  highlight,
 }: {
   phase: SharedValue<number>;
   index: number;
-  dark: boolean;
+  base: string;
+  highlight: string;
 }) {
   // Move a band of ink across the stationary letters after the links meet.
   const style = useAnimatedStyle(() => {
     const center = interpolate(phase.value, [0.24, 0.76], [-3, label.length + 2]);
     const strength = Math.max(0, 1 - Math.abs(center - index) / 3);
     return {
-      color: interpolateColor(
-        strength,
-        [0, 1],
-        dark ? ['#A4B4AC', '#8DF9CA'] : ['#63746C', '#003F2B'],
-      ),
+      color: interpolateColor(strength, [0, 1], [base, highlight]),
     };
   });
   return (
@@ -116,7 +115,13 @@ export function Connecting() {
         </View>
         <View aria-hidden style={styles.word}>
           {Array.from(label, (_, index) => (
-            <Letter key={index} index={index} phase={phase} dark={t.dark} />
+            <Letter
+              key={index}
+              index={index}
+              phase={phase}
+              base={t.shimmerBase}
+              highlight={t.shimmerHighlight}
+            />
           ))}
         </View>
       </Pressable>
@@ -158,26 +163,26 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
     minWidth: 128,
-    minHeight: 44,
+    minHeight: layout.controlHeight,
   },
   links: { width: 20, height: 18 },
   word: { flexDirection: 'row' },
-  letter: { fontFamily: 'Inter_500Medium', fontSize: 13, letterSpacing: -0.15 },
+  letter: { ...typography.status },
   overlay: {
     flex: 1,
     alignItems: 'center',
-    backgroundColor: '#07191233',
+    backgroundColor: fixed.dialogOverlay,
     paddingTop: 108,
-    paddingHorizontal: 16,
+    paddingHorizontal: space.lg,
   },
   panel: { width: '100%', maxWidth: 358, borderRadius: 19, padding: 17, gap: 6 },
-  heading: { fontFamily: 'Inter_600SemiBold', fontSize: 16 },
+  heading: { fontFamily: font.semibold, fontSize: 16 },
   actions: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 },
   action: {
-    fontFamily: 'Inter_600SemiBold',
-    paddingHorizontal: 16,
-    lineHeight: 44,
-    borderRadius: 22,
+    fontFamily: font.semibold,
+    paddingHorizontal: space.lg,
+    lineHeight: layout.controlHeight,
+    borderRadius: radius.control,
     overflow: 'hidden',
   },
 });
