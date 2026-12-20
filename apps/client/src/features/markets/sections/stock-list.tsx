@@ -18,6 +18,35 @@ function renderWebScroll(props: ScrollViewProps) {
   return <Animated.ScrollView {...props} scrollEventThrottle={1} />;
 }
 
+// Chrome can expose an unpainted tile on sudden wheel jumps, even with
+// all rows mounted. Apply those jumps in the same task as the wheel event.
+function attachWheelGuard(list: { getScrollableNode(): unknown } | null) {
+  const node = list?.getScrollableNode();
+  if (!(node instanceof HTMLElement)) return;
+
+  const onWheel = (event: WheelEvent) => {
+    const { deltaX, deltaY } = event;
+    if (
+      !event.cancelable ||
+      event.defaultPrevented ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey ||
+      event.altKey ||
+      event.deltaMode !== WheelEvent.DOM_DELTA_PIXEL ||
+      Math.abs(deltaY) < 2 * ROW ||
+      Math.abs(deltaX) >= Math.abs(deltaY)
+    ) return;
+
+    const before = node.scrollTop;
+    node.scrollTop += deltaY;
+    // Keep browser scroll chaining at the boundaries.
+    if (node.scrollTop !== before) event.preventDefault();
+  };
+  node.addEventListener('wheel', onWheel, { passive: false });
+  return () => node.removeEventListener('wheel', onWheel);
+}
+
 interface Props {
   active: boolean;
   symbols: string[];
@@ -75,6 +104,7 @@ export const StockList = memo(function StockList({
       aria-hidden={!active}
     >
       <AnimatedLegendList
+        ref={Platform.OS === 'web' ? attachWheelGuard : undefined}
         data={symbols}
         extraData={rowState}
         keyExtractor={keyOf}

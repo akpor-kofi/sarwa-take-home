@@ -20,6 +20,19 @@ export async function checkScroll(browser, origin) {
       while (!['auto', 'scroll'].includes(getComputedStyle(list).overflowY)) {
         list = list.parentElement;
       }
+      const wheel = (deltaY, options = {}) => {
+        const event = new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY, ...options });
+        list.dispatchEvent(event);
+        return event.defaultPrevented;
+      };
+      const passThrough = [
+        wheel(-350), wheel(75), wheel(350, { ctrlKey: true }), wheel(350, { shiftKey: true }),
+        wheel(350, { deltaX: 400 }), wheel(350, { deltaMode: WheelEvent.DOM_DELTA_LINE }),
+      ];
+      const down = wheel(350);
+      const offset = list.scrollTop;
+      const up = wheel(-350);
+      const wheelGuard = down && up && offset === 350 && list.scrollTop === 0 && !passThrough.some(Boolean);
       const centre = () => {
         const rect = heading.getBoundingClientRect();
         return rect.left + rect.width / 2;
@@ -44,8 +57,9 @@ export async function checkScroll(browser, origin) {
         }
         if (covered < innerHeight - 2) gaps++;
       }
-      return { start, positions, gaps };
+      return { start, positions, gaps, wheelGuard };
     });
+    assert.ok(result.wheelGuard, 'Only fast vertical pixel wheel jumps should be intercepted');
     const [middle, end] = result.positions;
     assert.ok(Math.abs(middle - (result.start + 195) / 2) < 20, JSON.stringify(result));
     assert.ok(Math.abs(end - 195) < 20, JSON.stringify(result));
