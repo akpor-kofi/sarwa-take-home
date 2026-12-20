@@ -22,9 +22,31 @@ Legend List had the lowest p95 on both threads here. Even its UI p95 exceeded th
 
 The [API tests](../apps/api/internal/httpapi/http_test.go) check pagination separately across 400 pages of 25 symbols. To try that dataset, see [running locally](running.md#try-it).
 
+### Why did the web list show blank rows?
+
+On web, the Markets title sometimes froze during a scroll and caught up after it stopped. The list also ran out of rendered rows. A larger buffer delayed the gaps, but the title still lagged.
+
+I traced both symptoms to scroll events. Legend List 3.10.0 passed `scrollEventThrottle={0}` to its inner scroll view. React Native Web suppresses intermediate events at zero, even though the outer list requested 16 ms. The [web-only scroll renderer](../apps/client/src/features/markets/sections/stock-list.tsx) forwards the list’s props to `Animated.ScrollView` and sets the inner throttle to 1 ms. Native keeps the default renderer.
+
+| Web configuration | Peak mounted rows | JS heap after scroll | p95 frame interval | Samples with gaps / 170 |
+| --- | ---: | ---: | ---: | ---: |
+| Before, 250 px | 19 | 16.25 MiB | 17.4 ms | 81 |
+| Before, 450 px | 25 | 16.72 MiB | 17.6 ms | 58 |
+| Before, 750 px | 33 | 17.33 MiB | 17.4 ms | 46 |
+| Before, all rows mounted | 100 | 22.20 MiB | 17.6 ms | 0 |
+| **Fixed, 450 px** | **25** | **17.75 MiB** | **19.2 ms** | **0** |
+
+I kept the six-row buffer (450 px). With the fix, all 510 samples across three runs had full coverage within a 2 px tolerance. The p95 interval rose by 1.6 ms as the list resumed work during scrolling. Frame timing alone would have missed the bug.
+
+**Method.** Each row shows medians of three runs in headless Chrome 159 on macOS 26.1 (Apple silicon), using a 390 × 844 Expo production web export. I preloaded 100 simulated stocks and held prices steady to isolate scrolling. After warm-up, I scrolled forward and back at 20, 150 and 450 px per animation frame. Each sample checked for more than 2 px of uncovered space in the stock area below the expanded header. Frame intervals use `requestAnimationFrame`. Heap figures measure retained JavaScript memory after garbage collection, excluding other browser memory. The [run data](web-scroll-runs.csv) separates the baseline, temporary throttle experiment and shipped renderer.
+
+Fast wheel jumps exposed a separate issue in Chrome. The browser could show a blank area even with every row mounted. For unmodified, mostly vertical wheel events of at least 150 pixels, the web list applies the scroll immediately and cancels the default action only if the list moved. This adds a non-passive listener, so a busy JavaScript thread can delay scrolling. Touch scrolling and native apps use their usual paths. The coverage measurements above check row positions and can miss a frame the browser hasn’t painted.
+
+**Regression check.** Run [the web checks](running.md#checks) with Chrome and the local API available. The [scroll test](../apps/client/tests/scroll.mjs) checks the title during motion and row coverage in both directions. In the local production build, the title’s centre reached x=139 at 40 px of scroll and x=195 at 80 px, with no gaps in 60 samples.
+
 ### Search and tab changes
 
-The scroll-linked title runs on the UI thread via Reanimated. Press handling and focus still involve JavaScript. [Search](../apps/client/src/features/markets/sections/market-search.tsx) starts expanding on touch-down and focuses on a confirmed press. Keeping the All viewport mounted costs memory but preserves its position.
+On native, the scroll-linked title runs on the UI thread via Reanimated. Press handling and focus still involve JavaScript. [Search](../apps/client/src/features/markets/sections/market-search.tsx) starts expanding on touch-down and focuses on a confirmed press. Keeping the All viewport mounted costs memory but preserves its position.
 
 In a separate development run on the same simulator with 100 stocks and two saved, the median longest JS frame gap on return to All fell from 62 to 17 ms over three trials per version. React Profiler measured 75 to 4 ms of cumulative render time in the first 450 ms. Search went from 101 to 34 ms between the first animation sample and halfway open. That last measure excludes keyboard readiness.
 
@@ -32,7 +54,7 @@ In a separate development run on the same simulator with 100 stocks and two save
 
 Typing `Apple AAPL` used to show Apple briefly, then lose it when the server answered. The client searched name first and the API searched ticker first. The [client](../apps/client/src/shared/data/search.ts) and [Go API](../apps/api/internal/market/snapshot.go) now require every word to match somewhere in the ticker or company name, in either order.
 
-The **All** tab searches loaded names immediately and queries the full catalog after 180 ms of inactivity. A disconnected price feed alone doesn’t block HTTP. If HTTP fails, the list labels saved matches, keeps them pageable and preserves your place through a failed retry. Watchlist search stays local.
+The **All** tab searches loaded names and tickers immediately and queries the full catalog after 180 ms of inactivity. A disconnected price feed alone doesn’t block HTTP. If HTTP fails, the list labels saved matches, keeps them pageable and preserves your place through a failed retry. Watchlist search stays local.
 
 I tried restricting search to the first 250 loaded stocks. That missed matches in 13 of 16 test queries with 10,000 stocks. Instead, the client normalizes names and tickers when they change and returns 25 **matches** at a time. A rare query can still scan every loaded name. Offline discovery across the entire catalog would require keeping a complete directory on the device.
 
