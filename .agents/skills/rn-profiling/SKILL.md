@@ -1,6 +1,6 @@
 ---
 name: rn-profiling
-description: Profile React Native client screens and interactions with actual timing, CPU/flame graphs, React renders, native frames, and memory evidence; diagnose root causes, implement authorized fixes, and re-profile in a measured optimization loop. Use for slow navigation, drawers, lists, typing, streaming chat, startup, hidden-screen work, or memory growth. Honor measurement-only requests.
+description: Profile React Native client screens and interactions with actual timing, CPU/flame graphs, React renders, native frames, and memory evidence; diagnose root causes, implement authorized fixes, and re-profile in a measured optimization loop. Use for slow navigation, drawers, lists, typing, streaming chat, startup, hidden-screen work, unneeded re-renders, or memory growth. Honor measurement-only requests.
 ---
 
 # React Native profiling loop
@@ -22,7 +22,7 @@ Convert the answer into an interaction contract:
 
 Follow the task's authorization. A request to profile and fix authorizes scoped client edits and verification; a measurement-only request ends with findings. Invoking this skill alone does not authorize destructive business actions, provider changes, production load tests or unrelated backend work. This skill describes the executing agent's workflow; spawning a separate agent is optional only when separately authorized.
 
-Read [metrics.md](references/metrics.md) when defining boundaries or interpreting measurements. Read [capture.md](references/capture.md) before running the recording workflow. Read [diagnosis.md](references/diagnosis.md) when choosing experiments and fixes.
+Read [metrics.md](references/metrics.md) when defining boundaries or interpreting measurements. Read [capture.md](references/capture.md) before running the recording workflow. Read [diagnosis.md](references/diagnosis.md) when choosing experiments and fixes. Read [rerenders.md](references/rerenders.md) when auditing re-renders, subscriptions or effects.
 
 ## Prepare and own the environment
 

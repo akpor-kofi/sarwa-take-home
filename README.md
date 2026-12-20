@@ -45,7 +45,7 @@ I used GPT-6.3 Astra in T3 Code for design iterations, implementation and tests.
 
 These skills shaped the decisions here:
 
-- **[React Native profiling](.agents/skills/rn-profiling/SKILL.md)** measures before and after each fix. I used it to choose Legend List, trace the blank rows on web and speed up search across 10,000 stocks. This is the full skill I use across projects.
+- **[React Native profiling](.agents/skills/rn-profiling/SKILL.md)** measures before and after each fix. I used it to choose Legend List, trace the blank rows on web, speed up search across 10,000 stocks and stop hidden screens from re-rendering. This is the full skill I use across projects.
 - **[UX](.agents/skills/markets-ux/SKILL.md)** and **[motion](.agents/skills/markets-motion/SKILL.md)** are checklists I adapted for the list, watchlist and chart.
 - **[Code cleanup](.agents/skills/markets-cleanup/SKILL.md)** is a shorter version of the one I used to review the client before extracting shared controls and design tokens.
 - **[Reverse engineering](.agents/skills/reverse-engineer-anything/SKILL.md)** helped early research into how chart scrubbing and the back gesture can coexist. It comes from the open-source [REA project](https://github.com/morluto/rea).
