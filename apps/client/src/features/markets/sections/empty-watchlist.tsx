@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import Animated, {
   Easing,
   interpolate,
@@ -12,7 +12,9 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { Star } from 'lucide-react-native';
+import { ActionButton } from '@/shared/ui/ActionButton';
 import { useTheme } from '@/shared/ui';
+import { duration, font, layout, radius, space, typography } from '@/shared/ui/foundations';
 
 const SESSION =
   'M2 52L10 48L17 55L25 44L32 49L40 38L47 45L55 41L62 47L70 34L78 40L85 30L93 37L101 33L108 41L116 28L124 35L131 24L139 31L147 26L154 34L162 20L170 27L177 17L185 25L193 19L200 23L208 14L215 18L221 12';
@@ -26,7 +28,7 @@ export function EmptyWatchlist({ onBrowse }: { onBrowse: () => void }) {
     if (reduced) return;
     time.value = withDelay(
       500,
-      withRepeat(withTiming(1, { duration: 2800, easing: Easing.linear }), 2),
+      withRepeat(withTiming(1, { duration: duration.watchlistDemo, easing: Easing.linear }), 2),
     );
   }, [reduced, time]);
 
@@ -50,65 +52,50 @@ export function EmptyWatchlist({ onBrowse }: { onBrowse: () => void }) {
     };
   });
 
-  const green = t.dark ? '#78DCB4' : '#007954';
-  const soft = t.dark ? '#ADBAB3' : '#596861';
   return (
     <View style={styles.root}>
       <View
         accessible={false}
         importantForAccessibility="no-hide-descendants"
-        style={[
-          styles.card,
-          { backgroundColor: t.bg, borderColor: t.dark ? '#303C37' : '#DFE7E2' },
-        ]}
+        style={[styles.card, { backgroundColor: t.bg, borderColor: t.traceTrack }]}
       >
         <Text style={[styles.symbol, { color: t.ink }]}>AAPL</Text>
         <Text style={[styles.price, { color: t.ink }]}>$224.62</Text>
-        <Text style={[styles.change, { color: green }]}>+$4.06 (+1.84%)</Text>
+        <Text style={[styles.change, { color: t.traceStroke }]}>+$4.06 (+1.84%)</Text>
         <Svg width={226} height={70} viewBox="0 0 226 70" style={styles.session}>
           <Path
             d={SESSION}
             fill="none"
-            stroke={green}
+            stroke={t.traceStroke}
             strokeWidth={2}
             strokeLinecap="round"
             strokeLinejoin="round"
           />
         </Svg>
-        <View style={[styles.marker, { backgroundColor: green }]} />
-        <View style={[styles.starSurface, { backgroundColor: t.dark ? '#232B28' : '#EDF0EE' }]}>
-          <Star size={24} strokeWidth={1.7} color={soft} />
+        <View style={[styles.marker, { backgroundColor: t.traceStroke }]} />
+        <View style={[styles.starSurface, { backgroundColor: t.skeleton }]}>
+          <Star size={24} strokeWidth={1.7} color={t.emptyDescription} />
           <Animated.View style={[StyleSheet.absoluteFill, styles.center, saved]}>
             <Star size={24} strokeWidth={1.7} color="#E6A124" fill="#E6A124" />
           </Animated.View>
         </View>
         <Animated.View style={[styles.ripple, ripple]} />
         <Animated.View
-          style={[
-            styles.touch,
-            { backgroundColor: t.dark ? '#F5F8F688' : '#131A1788', borderColor: t.bg },
-            touch,
-          ]}
+          style={[styles.touch, { backgroundColor: t.touchIndicator, borderColor: t.bg }, touch]}
         />
       </View>
       <Text accessibilityRole="header" style={[styles.title, { color: t.ink }]}>
         Keep an eye on stocks
       </Text>
-      <Text style={[styles.body, { color: soft }]}>
+      <Text style={[styles.body, { color: t.emptyDescription }]}>
         {'Open a stock and tap the star in the\ntop right to track its price here.'}
       </Text>
-      <Pressable
-        accessibilityRole="button"
+      <ActionButton
+        label="Browse stocks"
+        variant="browse"
         onPress={onBrowse}
-        style={({ pressed }) => [
-          styles.button,
-          { backgroundColor: t.dark ? '#A3E7CD' : '#073E33', opacity: pressed ? 0.85 : 1 },
-        ]}
-      >
-        <Text style={[styles.buttonLabel, { color: t.dark ? '#09382C' : '#FFFFFF' }]}>
-          Browse stocks
-        </Text>
-      </Pressable>
+        style={styles.button}
+      />
     </View>
   );
 }
@@ -121,15 +108,14 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 17,
     top: 14,
-    fontFamily: 'Inter_600SemiBold',
-    fontSize: 15,
+    ...typography.action,
     lineHeight: 23,
   },
   price: {
     position: 'absolute',
     left: 17,
     top: 42,
-    fontFamily: 'Inter_600SemiBold',
+    fontFamily: font.semibold,
     fontSize: 27,
     lineHeight: 36,
   },
@@ -137,7 +123,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 17,
     top: 78,
-    fontFamily: 'Inter_500Medium',
+    fontFamily: font.medium,
     fontSize: 12,
     lineHeight: 19,
   },
@@ -147,9 +133,9 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 177,
     top: 5,
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: layout.controlHeight,
+    height: layout.controlHeight,
+    borderRadius: radius.control,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -174,25 +160,15 @@ const styles = StyleSheet.create({
   },
   title: {
     marginTop: 27,
-    fontFamily: 'Inter_600SemiBold',
+    fontFamily: font.semibold,
     fontSize: 23,
     lineHeight: 34,
     textAlign: 'center',
   },
   body: {
     marginTop: 9,
-    fontFamily: 'Inter_400Regular',
-    fontSize: 16,
-    lineHeight: 23,
+    ...typography.body,
     textAlign: 'center',
   },
-  button: {
-    marginTop: 24,
-    width: 170,
-    height: 48,
-    borderRadius: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  buttonLabel: { fontFamily: 'Inter_600SemiBold', fontSize: 15 },
+  button: { width: 170, marginTop: space.xl },
 });

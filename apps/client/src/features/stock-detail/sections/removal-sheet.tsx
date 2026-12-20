@@ -3,8 +3,9 @@ import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { WatchItem } from '@/shared/data/types';
 import { money } from '@/shared/format/money';
+import { ActionButton } from '@/shared/ui/ActionButton';
 import { useTheme } from '@/shared/ui';
-import { bold, regular } from '../styles';
+import { fixed, font, layout, radius, space, typography } from '@/shared/ui/foundations';
 
 const savedDate = new Intl.DateTimeFormat('en-GB', {
   day: 'numeric',
@@ -42,22 +43,13 @@ export function RemovalSheet({ name, item, onClose, onRemove }: Props) {
             {savedDate.format(new Date(item.addedAt))}. Adding it again will reset the date and
             price used for “Since added”.
           </Text>
-          <Pressable
-            accessibilityRole="button"
-            style={[styles.action, { backgroundColor: t.track }]}
-            onPress={onClose}
-          >
-            <Text style={[styles.label, { color: t.accent }]}>Keep on Watchlist</Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            style={[styles.action, { marginTop: 6 }]}
+          <ActionButton label="Keep on Watchlist" variant="secondary" onPress={onClose} />
+          <ActionButton
+            label={`Remove ${name}`}
+            variant="destructive"
             onPress={onRemove}
-          >
-            <Text style={[styles.label, { color: t.dark ? '#FF9696' : '#B73636' }]}>
-              Remove {name}
-            </Text>
-          </Pressable>
+            style={{ marginTop: 6 }}
+          />
         </ScrollView>
       </View>
     </Modal>
@@ -67,17 +59,17 @@ export function RemovalSheet({ name, item, onClose, onRemove }: Props) {
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: '#07191255',
+    backgroundColor: fixed.sheetOverlay,
     justifyContent: 'flex-end',
     alignItems: 'center',
   },
   sheet: {
     flexGrow: 0,
     width: '100%',
-    maxWidth: 520,
-    borderTopLeftRadius: 30,
-    borderTopRightRadius: 30,
-    paddingHorizontal: 22,
+    maxWidth: layout.maxWidth,
+    borderTopLeftRadius: radius.sheet,
+    borderTopRightRadius: radius.sheet,
+    paddingHorizontal: layout.gutter,
   },
   handle: {
     width: 38,
@@ -85,18 +77,14 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     opacity: 0.3,
     alignSelf: 'center',
-    marginTop: 12,
-    marginBottom: 24,
+    marginTop: space.md,
+    marginBottom: space.xl,
   },
-  heading: { fontFamily: bold, fontSize: 22, lineHeight: 30, letterSpacing: -0.8 },
+  heading: { fontFamily: font.semibold, fontSize: 22, lineHeight: 30, letterSpacing: -0.8 },
   body: {
-    fontFamily: regular,
-    fontSize: 16,
-    lineHeight: 23,
+    ...typography.body,
     letterSpacing: -0.25,
     marginTop: 10,
-    marginBottom: 24,
+    marginBottom: space.xl,
   },
-  action: { minHeight: 50, justifyContent: 'center', borderRadius: 25, padding: 10 },
-  label: { fontFamily: bold, fontSize: 15, textAlign: 'center' },
 });
