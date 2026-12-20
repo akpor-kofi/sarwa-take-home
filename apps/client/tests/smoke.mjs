@@ -118,10 +118,21 @@ try {
   await shot('markets');
   const nextPage = page.waitForResponse((r) => r.url().includes('cursor=25') && r.ok());
   await page.mouse.move(150, 540);
-  await page.mouse.wheel(0, 2000);
+  // Trigger prefetch while most of a viewport of rows remains.
+  await page.mouse.wheel(0, 500);
   await nextPage;
+  // A response can arrive before the list has extended its scrollable area.
+  await page.waitForFunction(() => {
+    let list = document.querySelector('[aria-label*=", $"]');
+    while (list && !['auto', 'scroll'].includes(getComputedStyle(list).overflowY)) {
+      list = list.parentElement;
+    }
+    return list && list.scrollHeight - list.clientHeight >= 2000;
+  });
+  await page.mouse.wheel(0, 1500);
   const recycled = page.getByRole('button', { name: /^Applied Materials, / });
-  await recycled.scrollIntoViewIfNeeded();
+  // Wait for the recycled row to settle and become clickable before measuring.
+  await recycled.click({ trial: true });
   const position = await recycled.boundingBox();
   assert.ok(position);
   await recycled.click();

@@ -125,7 +125,8 @@ export const StockList = memo(function StockList({
         scrollEventThrottle={16}
         scrollEnabled={active && (mode === 'all' || symbols.length > 0)}
         onEndReached={active ? loadMore : undefined}
-        onEndReachedThreshold={0.4}
+        // Give the next page time to arrive during a sustained wheel scroll.
+        onEndReachedThreshold={Platform.OS === 'web' ? 1.2 : 0.4}
         onViewableItemsChanged={onViewable}
         viewabilityConfig={viewability}
         recycleItems
