@@ -26,7 +26,7 @@ The [API tests](../apps/api/internal/httpapi/http_test.go) check pagination sepa
 
 On web, the Markets title sometimes froze during a scroll and caught up after it stopped. The list also ran out of rendered rows. A larger buffer delayed the gaps, but the title still lagged.
 
-I traced both symptoms to scroll events. Legend List 3.10.0 passed `scrollEventThrottle={0}` to its inner scroll view. React Native Web suppresses intermediate events at zero, even though the outer list requested 16 ms. The [web-only scroll renderer](../apps/client/src/features/markets/sections/stock-list.tsx) forwards the list’s props to `Animated.ScrollView` and sets the inner throttle to 1 ms. Native keeps the default renderer.
+I traced both symptoms to scroll events. Legend List 3.10.0 passed `scrollEventThrottle={0}` to its inner scroll view. React Native Web suppresses intermediate events at zero, even though the outer list requested 16 ms. The list’s [scroll renderer](../apps/client/src/features/markets/sections/stock-list.tsx) forwards the list’s props to `Animated.ScrollView` and sets the inner throttle to 1 ms on web and 16 ms on native.
 
 | Web configuration | Peak mounted rows | JS heap after scroll | p95 frame interval | Samples with gaps / 170 |
 | --- | ---: | ---: | ---: | ---: |
@@ -42,8 +42,6 @@ I kept the six-row buffer (450 px). With the fix, all 510 samples across three r
 
 Fast wheel jumps exposed a separate issue in Chrome. The browser could show a blank area even with every row mounted. For unmodified, mostly vertical wheel events of at least 150 pixels, the web list applies the scroll immediately and cancels the default action only if the list moved. This adds a non-passive listener, so a busy JavaScript thread can delay scrolling. Touch scrolling and native apps use their usual paths. The coverage measurements above check row positions and can miss a frame the browser hasn’t painted.
 
-**Regression check.** Run [the web checks](running.md#checks) with Chrome and the local API available. The [scroll test](../apps/client/tests/scroll.mjs) checks the title during motion and row coverage in both directions. In the local production build, the title’s centre reached x=139 at 40 px of scroll and x=195 at 80 px, with no gaps in 60 samples.
-
 ### Search and tab changes
 
 On native, the scroll-linked title runs on the UI thread via Reanimated. Press handling and focus still involve JavaScript. [Search](../apps/client/src/features/markets/sections/market-search.tsx) starts expanding on touch-down and focuses on a confirmed press. Keeping the All viewport mounted costs memory but preserves its position.
@@ -52,7 +50,7 @@ In a separate development run on the same simulator with 100 stocks and two save
 
 ### Which part of the screen listens to prices?
 
-All and Watchlist share the search, title and switch, so they live on one route. Each has its own component: [AllStocks](../apps/client/src/features/markets/sections/all-stocks.tsx) stays mounted to keep its scroll position, and [WatchlistStocks](../apps/client/src/features/markets/sections/watchlist-stocks.tsx) mounts when opened.
+All and Watchlist share the search, title and switch, so they live on one route. Each has its own component: [AllStocks](../apps/client/src/features/markets/sections/all-stocks.tsx) and [WatchlistStocks](../apps/client/src/features/markets/sections/watchlist-stocks.tsx) both stay mounted to keep their scroll positions.
 
 The Markets screen used to read the saved stocks’ live prices and pass them down. Every price update on Watchlist therefore re-rendered the header, the switch and the list container. Now only the rows and the summary subscribe to prices. The list subscribes to its symbols, which a price change leaves alone.
 
@@ -76,7 +74,28 @@ Opening a stock keeps Markets mounted behind it, so going back is instant and th
 | Chart scrub, 120 steps | 508 ms | 347 ms |
 | First 2.5 seconds after going back | 34 ms | 56 ms |
 
-These are medians of [three runs per version](detail-render-runs.csv) in the same setup as the tab measurements. The detail screen’s own time rose from 364 to 531 ms with the same number of renders. I haven’t established why. Going back costs slightly more because the rows catch up together. A [browser test](../apps/client/tests/prices.mjs) checks that they pause and then show the newest price.
+These are medians of [three runs per version](detail-render-runs.csv) in the same setup as the tab measurements. The detail screen’s own time rose from 364 to 531 ms with the same number of renders. I haven’t established why. Going back costs slightly more because the rows catch up together.
+
+### How do swipes and scrolling share a touch?
+
+You can swipe between All and Watchlist from anywhere in the list. The pages, switch and header follow [one value](../apps/client/src/features/markets/hooks/use-tab-swipe.ts) on the UI thread. React hears about it once, when you land on the other tab.
+
+- **Swiping never opens a stock by accident.** After 12 points of sideways movement the row’s press is cancelled. A mostly vertical drag stays a scroll.
+- **You can swipe while the list is still gliding.** iOS gives that touch to the scroll view, so the two gestures recognize together and scrolling locks once the swipe wins.
+- **The first swipe shows real rows.** Watchlist renders after All, at low priority. The [page off screen](../apps/client/src/features/markets/sections/tab-page.tsx) pauses its prices and chart requests.
+- **Content that fits stays still**, so a short Watchlist no longer collapses the header.
+- **You can go back from the middle of a stock.** The chart keeps horizontal drags for scrubbing, except a strip on its left edge.
+
+| Medians | Before | After |
+| --- | ---: | ---: |
+| Watchlist open for 20 seconds, React time | 468 ms | 350 ms |
+| Eight tab taps, React time | 311 ms | 522 ms |
+| Eight tab taps, late UI frames | 7 | 3 |
+| Long scroll, late UI frames | 2.6% | 3.2% |
+
+I alternated versions for three runs each, and five each for the long scroll, in Expo Go’s development build on an iPhone 17 Pro simulator (iOS 26.2) with ten saved stocks. A late frame took over 25 ms. Tab taps cost more React time because both pages catch up. The scroll ranges overlap (2.1–3.7% and 2.8–5.5%), so I can’t rule out a small cost. I also scripted the gestures on iOS 18.4 and 26.2 simulators.
+
+**Android:** I haven’t tested these gestures there. Going back from mid-screen would need native code, because `react-native-screens` offers it on iOS only. In two earlier projects I patched its Android stack to do this, about 500 lines each. That requires a custom build, so I left it out to keep the project running in Expo Go.
 
 ### Post-submission follow-up · Search with partial data
 
@@ -93,8 +112,6 @@ I tried restricting search to the first 250 loaded stocks. That missed matches i
 
 Each [run](search-runs.csv) used 60 scripted edits about 82 ms apart, with scrolling and three quotes updating each second on an iPhone 17 Pro simulator (iOS 26.2, release Hermes). Response spans the search handler through the first JS frame after list layout. Keyboard input and pixel presentation are outside that interval. Allocations include temporary objects. Scroll timing varied, and the UI intervals showed no clear improvement.
 
-The [browser regression test](../apps/client/tests/search.mjs) covers cancellation, reconnects, late quotes and paging through saved matches. Use the [local API and client together](running.md#checks) to test this follow-up.
-
 ## What survives a restart?
 
 | Data | Policy |
@@ -107,7 +124,7 @@ SQLite on native and IndexedDB on web store these records by key. Visible quotes
 
 I considered MMKV for preferences, persisted TanStack mutations for retries, and PowerSync or Electric for replication. One installation writes a single kind of change. Keeping the desired membership and its revision together lets repeated taps collapse into one request. A sync service would add deployment and reconciliation work. This was a scope decision. I did not benchmark those stores. Shared accounts or several writable collections would change the trade-off.
 
-The [offline browser test](../apps/client/tests/offline.mjs) loads Apple’s year chart, cuts HTTP and WebSocket access to the API and reloads. It checks the cached year, saves offline, reloads again, removes the star and reconnects. Only the removal reaches the server. The test checks the server record and both screens. The frontend stays reachable throughout. This covers an API outage on web, leaving native process termination and fully offline web startup unverified.
+I tested an API outage in Chrome with the frontend still reachable. After a reload, Apple’s cached year chart appeared. A stock saved and then removed offline stayed removed, and only the removal reached the server on reconnect. Force-quitting the native app and starting the web app fully offline are untested.
 
 ## From a seed to a moving price
 
