@@ -57,9 +57,9 @@ func (s *server) watch(w http.ResponseWriter, r *http.Request) {
 	fail := func(err error) {
 		if errors.Is(err, watchlist.ErrUnknownInstallation) {
 			reject(w, 401)
-		} else {
-			unavailable(w, "watchlist", err)
+			return
 		}
+		unavailable(w, "watchlist", err)
 	}
 	if r.Method == http.MethodGet {
 		entries, err := s.lists.List(r.Context(), key)

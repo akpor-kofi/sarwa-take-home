@@ -11,7 +11,7 @@ import Animated, {
 import Svg, { Circle, Defs, LinearGradient, Line, Path, Rect, Stop } from 'react-native-svg';
 import { useChartScrub } from '../hooks/use-chart-scrub';
 import type { Period, Point } from '@/shared/data/types';
-import { useTheme } from '@/shared/ui';
+import { trendColor, useTheme } from '@/shared/ui';
 import { money } from '@/shared/format/money';
 import { chartLayout, dateLabel, tickLabels } from '../model/measurements';
 import { duration, font, layout, typography } from '@/shared/ui/foundations';
@@ -41,12 +41,7 @@ export function Chart({ points, preview, period, baseline, onSelect }: Props) {
     () => chartLayout(prices, baseline, width),
     [prices, baseline, width],
   );
-  const color =
-    prices.at(-1) === baseline
-      ? theme.muted
-      : (prices.at(-1) ?? 0) > baseline
-        ? theme.positive
-        : theme.negative;
+  const color = trendColor(theme, prices.at(-1) ?? 0, baseline);
   const cursor = selection && coords[selection.index];
   const selected = selection && visible[selection.index];
   // Only the live segment moves. Keep all historical samples fixed while the price rolls.

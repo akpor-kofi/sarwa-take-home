@@ -42,11 +42,13 @@ export const useStore = create<State>((set, get) => ({
   },
   loadMore: () => {
     if (get().loadingMore || get().loading) return;
-    if (get().savedResults) {
-      if (!savedPage) return;
-      const { offset, exclude } = savedPage;
-      showSavedMatches(get().symbols, offset, exclude);
-    } else if (cursor) void fetchPage(true);
+    if (!get().savedResults) {
+      if (cursor) void fetchPage(true);
+      return;
+    }
+    if (!savedPage) return;
+    const { offset, exclude } = savedPage;
+    showSavedMatches(get().symbols, offset, exclude);
   },
   setVisible: (names) => {
     visible = names;
@@ -115,14 +117,14 @@ const feed = new Feed(merge, (status) => {
   const last = get().status;
   if (last === status) return;
   set({ status });
-  if (status === 'online') {
-    ledger.resume();
-    // Successful HTTP search results remain valid across socket reconnects.
-    const { savedResults, symbols, loading } = get();
-    const needsRefresh = query ? savedResults : last === 'offline' || (!symbols.length && !loading);
-    if (needsRefresh) void fetchPage(false);
-    void refreshFavourites();
-  } else flush();
+  if (status !== 'online') return flush();
+
+  ledger.resume();
+  // Successful HTTP search results remain valid across socket reconnects.
+  const { savedResults, symbols, loading } = get();
+  const needsRefresh = query ? savedResults : last === 'offline' || (!symbols.length && !loading);
+  if (needsRefresh) void fetchPage(false);
+  void refreshFavourites();
 });
 
 function subscribe() {
@@ -221,18 +223,20 @@ async function fetchPage(append: boolean) {
     if (get().savedResults && get().symbols.length) {
       // A failed refresh should not discard previously browsed saved pages.
       set({ loading: false, loadingMore: false, error: 'Couldn’t search all stocks.' });
-    } else if (query) {
+      return;
+    }
+    if (query) {
       // Remote cursors are catalog offsets. Never reuse one for saved matches.
       const existing = append ? get().symbols : [];
       showSavedMatches(existing, 0, append ? new Set(existing) : undefined);
-    } else {
-      set({
-        loading: false,
-        loadingMore: false,
-        hasMore: !!cursor,
-        error: append ? 'Reconnect to load more stocks.' : 'Unable to refresh stocks.',
-      });
+      return;
     }
+    set({
+      loading: false,
+      loadingMore: false,
+      hasMore: !!cursor,
+      error: append ? 'Reconnect to load more stocks.' : 'Unable to refresh stocks.',
+    });
   } finally {
     if (request === pending) pending = undefined;
   }
@@ -258,6 +262,17 @@ function flush() {
   });
 }
 
+async function restoreSnapshot() {
+  const cached: Snapshot | null = JSON.parse((await storage.read('snapshot')) ?? 'null');
+  if (!cached) return;
+  merge([...cached.stocks, ...cached.favourites]);
+  catalog = cached.stocks.map((s) => s.symbol);
+  nextPage = cached.next;
+  if (query) return;
+  cursor = nextPage;
+  set({ symbols: catalog, loading: false, hasMore: !!cursor });
+}
+
 let started = false;
 export async function start() {
   if (started) return;
@@ -266,16 +281,7 @@ export async function start() {
     .restore()
     .catch(() => set({ error: 'Watchlist storage is unavailable.' }));
   try {
-    const cached: Snapshot | null = JSON.parse((await storage.read('snapshot')) ?? 'null');
-    if (cached) {
-      merge([...cached.stocks, ...cached.favourites]);
-      catalog = cached.stocks.map((s) => s.symbol);
-      nextPage = cached.next;
-      if (!query) {
-        cursor = nextPage;
-        set({ symbols: catalog, loading: false, hasMore: !!cursor });
-      }
-    }
+    await restoreSnapshot();
   } catch {
     /* Network bootstrap can replace an unreadable quote cache. */
   }
@@ -290,13 +296,12 @@ export async function start() {
   resume();
   setInterval(flush, 30000);
   AppState.addEventListener('change', (state) => {
-    if (state === 'active') resume();
-    else {
-      cancelPage();
-      feed.stop();
-      ledger.pause();
-      flush();
-      set({ status: 'connecting' });
-    }
+    if (state === 'active') return resume();
+
+    cancelPage();
+    feed.stop();
+    ledger.pause();
+    flush();
+    set({ status: 'connecting' });
   });
 }

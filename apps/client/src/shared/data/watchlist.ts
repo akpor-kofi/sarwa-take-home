@@ -23,6 +23,13 @@ export function nextEntry(row: Row | undefined, stock: Stock): api.Entry {
   };
 }
 
+// Keep an unsent change on top of what the server already has.
+function rebase(pending: api.Entry | undefined, confirmed: api.Entry) {
+  if (!pending || pending.revision > confirmed.revision) return pending;
+  if (pending.active === confirmed.active) return undefined;
+  return { ...pending, revision: confirmed.revision + 1 };
+}
+
 // One durable value contains both the optimistic membership and the pending
 // operation. Queue only local commits so a slow server never delays another tap.
 export class Watchlist {
@@ -117,28 +124,22 @@ export class Watchlist {
       this.token = token;
       this.expired = false;
     }
-    if (!this.synced) {
-      const { items } = await this.remote.watchlist(this.token);
-      if (items.length)
-        await this.commit((rows) => {
-          for (const confirmed of items) {
-            const row = rows[confirmed.symbol];
-            if ((row?.confirmed?.revision ?? 0) >= confirmed.revision) continue;
-            const pending = row?.pending;
-            rows[confirmed.symbol] = {
-              ...row,
-              confirmed,
-              pending:
-                pending && pending.revision <= confirmed.revision
-                  ? pending.active === confirmed.active
-                    ? undefined
-                    : { ...pending, revision: confirmed.revision + 1 }
-                  : pending,
-            };
-          }
-        });
-      this.synced = true;
-    }
+    if (this.synced) return this.token;
+
+    const { items } = await this.remote.watchlist(this.token);
+    if (items.length)
+      await this.commit((rows) => {
+        for (const confirmed of items) {
+          const row = rows[confirmed.symbol];
+          if ((row?.confirmed?.revision ?? 0) >= confirmed.revision) continue;
+          rows[confirmed.symbol] = {
+            ...row,
+            confirmed,
+            pending: rebase(row?.pending, confirmed),
+          };
+        }
+      });
+    this.synced = true;
     return this.token;
   }
 

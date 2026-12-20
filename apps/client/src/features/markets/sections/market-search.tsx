@@ -46,10 +46,9 @@ export function MarketSearch({ width, top, collapse, query, onChange, onClose }:
   };
   const cancelPreview = () => {
     requestAnimationFrame(() => {
-      if (opening.current) {
-        opening.current = false;
-        search.value = withTiming(0, slide);
-      }
+      if (!opening.current) return;
+      opening.current = false;
+      search.value = withTiming(0, slide);
     });
   };
   const openSearch = () => {

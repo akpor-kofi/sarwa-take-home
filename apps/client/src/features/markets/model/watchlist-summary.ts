@@ -3,6 +3,12 @@ import { breadth } from './format';
 
 export type WatchPeriod = 'today' | 'since';
 
+function describePeriod(period: WatchPeriod, count: number, compact: boolean) {
+  if (period === 'today') return 'today';
+  if (compact) return 'since added';
+  return count === 1 ? 'since you added it' : 'since you added them';
+}
+
 export function watchlistSummary(
   watched: readonly Pick<Stock, 'symbol' | 'priceMinor' | 'previousCloseMinor'>[],
   references: ReadonlyMap<string, WatchItem>,
@@ -24,13 +30,6 @@ export function watchlistSummary(
   const summaryLabel = compactSummary
     ? `${up} of ${watched.length} up`
     : breadth(up, watched.length);
-  const periodLabel =
-    period === 'today'
-      ? 'today'
-      : compactSummary
-        ? 'since added'
-        : watched.length === 1
-          ? 'since you added it'
-          : 'since you added them';
+  const periodLabel = describePeriod(period, watched.length, compactSummary);
   return { up, down, flat, summaryLabel, periodLabel };
 }

@@ -46,11 +46,10 @@ export const AnimatedPrice = memo(function AnimatedPrice({
   const { textAlign, width, height, ...font } = StyleSheet.flatten(style) ?? {};
   const dy = (font.lineHeight ?? font.fontSize ?? 16) * (amount(text) >= amount(old) ? 1 : -1);
   const digitWidth = (font.fontSize ?? 16) * 0.64;
+  const entrance = dy > 0 ? FadeInDown : FadeInUp;
   const enter = web
     ? undefined
-    : dy > 0
-      ? FadeInDown.duration(duration.price).withInitialValues({ transform: [{ translateY: dy }] })
-      : FadeInUp.duration(duration.price).withInitialValues({ transform: [{ translateY: dy }] });
+    : entrance.duration(duration.price).withInitialValues({ transform: [{ translateY: dy }] });
   return (
     <View
       accessible
@@ -84,7 +83,14 @@ export const AnimatedPrice = memo(function AnimatedPrice({
             </Text>
           );
         }
-        return changed ? (
+        if (!changed) {
+          return (
+            <Text key={key} maxFontSizeMultiplier={maxFontSizeMultiplier} style={font}>
+              {char}
+            </Text>
+          );
+        }
+        return (
           <Animated.Text
             key={key}
             entering={enter}
@@ -93,10 +99,6 @@ export const AnimatedPrice = memo(function AnimatedPrice({
           >
             {char}
           </Animated.Text>
-        ) : (
-          <Text key={key} maxFontSizeMultiplier={maxFontSizeMultiplier} style={font}>
-            {char}
-          </Text>
         );
       })}
     </View>

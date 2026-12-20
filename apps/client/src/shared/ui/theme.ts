@@ -8,3 +8,8 @@ export function useTheme() {
     ? themes.dark
     : themes.light;
 }
+
+export function trendColor(theme: ReturnType<typeof useTheme>, value: number, baseline: number) {
+  if (value === baseline) return theme.muted;
+  return value > baseline ? theme.positive : theme.negative;
+}

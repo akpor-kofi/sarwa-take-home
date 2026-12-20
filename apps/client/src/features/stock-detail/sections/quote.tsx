@@ -4,7 +4,7 @@ import { PeriodSelector } from './period-selector';
 import type { Period, Point, Stock } from '@/shared/data/types';
 import { money } from '@/shared/format/money';
 import { useHistory } from '@/shared/hooks/use-history';
-import { AnimatedPrice, Logo, useTheme } from '@/shared/ui';
+import { AnimatedPrice, Logo, trendColor, useTheme } from '@/shared/ui';
 import { Unavailable } from '@/shared/ui/Unavailable';
 import { changeLabel, periods } from '../model/measurements';
 import { styles } from '../styles';
@@ -28,8 +28,7 @@ export function Quote({ stock }: { stock?: Stock }) {
   const price = picked?.priceMinor ?? stock?.priceMinor ?? 0;
   const baseline =
     period === '1D' ? (stock?.previousCloseMinor ?? 0) : points.length ? baselineMinor : 0;
-  const color =
-    price === baseline || !baseline ? t.muted : price > baseline ? t.positive : t.negative;
+  const color = baseline ? trendColor(t, price, baseline) : t.muted;
   const { width } = useWindowDimensions();
   const headline = money(price);
   const waitingForReturn = !stock || (loading && period !== '1D');
@@ -37,6 +36,23 @@ export function Quote({ stock }: { stock?: Stock }) {
   function changePeriod(next: Period) {
     setPicked(null);
     setPeriod(next);
+  }
+  function renderChart() {
+    if (!stock) return <HistoryLoading />;
+    if (hasChart) {
+      return (
+        <Chart
+          key={period}
+          points={points}
+          preview={stock.sparkline}
+          period={period}
+          baseline={baseline}
+          onSelect={setPicked}
+        />
+      );
+    }
+    if (loading) return <HistoryLoading />;
+    return <Unavailable chart title={unavailableTitle[period]} retry={refresh} />;
   }
 
   return (
@@ -82,20 +98,7 @@ export function Quote({ stock }: { stock?: Stock }) {
           </Text>
         </View>
       </View>
-      {stock && hasChart ? (
-        <Chart
-          key={period}
-          points={points}
-          preview={stock.sparkline}
-          period={period}
-          baseline={baseline}
-          onSelect={setPicked}
-        />
-      ) : !stock || loading ? (
-        <HistoryLoading />
-      ) : (
-        <Unavailable chart title={unavailableTitle[period]} retry={refresh} />
-      )}
+      {renderChart()}
       <PeriodSelector value={period} onChange={changePeriod} />
     </>
   );

@@ -71,11 +71,11 @@ func (d *Store) Run(ctx context.Context, m *market.Simulator, stream string) {
 		cursor, err = d.prepare(ctx, m)
 	}
 	slog.Info("database ready")
-	if stream != "" {
-		d.consume(ctx, stream)
-	} else {
+	if stream == "" {
 		d.produce(ctx, m, "", cursor)
+		return
 	}
+	d.consume(ctx, stream)
 }
 
 // prepare returns the time of the latest archived close.

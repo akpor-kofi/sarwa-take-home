@@ -1,7 +1,7 @@
 import { Text, View } from 'react-native';
 import type { Stock } from '@/shared/data/types';
 import { money } from '@/shared/format/money';
-import { useTheme } from '@/shared/ui';
+import { trendColor, useTheme } from '@/shared/ui';
 import { position } from '../model/measurements';
 import { styles } from '../styles';
 import { Placeholder } from './loading';
@@ -9,12 +9,7 @@ import { font, space, typography } from '@/shared/ui/foundations';
 
 export function DayRange({ stock: s }: { stock?: Stock }) {
   const t = useTheme();
-  const color =
-    !s || s.priceMinor === s.previousCloseMinor
-      ? t.muted
-      : s.priceMinor > s.previousCloseMinor
-        ? t.positive
-        : t.negative;
+  const color = s ? trendColor(t, s.priceMinor, s.previousCloseMinor) : t.muted;
   return (
     <View style={[styles.range, { borderColor: t.divider }]}>
       <Text

@@ -23,9 +23,11 @@ func (d *Store) List(ctx context.Context, key watchlist.Credential) ([]watchlist
 	}
 	entries := []watchlist.Entry{}
 	var ok bool
-	if err := d.pool.QueryRow(ctx, "SELECT true FROM installations WHERE credential=$1", key[:]).Scan(&ok); errors.Is(err, pgx.ErrNoRows) {
+	err := d.pool.QueryRow(ctx, "SELECT true FROM installations WHERE credential=$1", key[:]).Scan(&ok)
+	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, watchlist.ErrUnknownInstallation
-	} else if err != nil {
+	}
+	if err != nil {
 		return nil, err
 	}
 	rows, err := d.pool.Query(ctx, "SELECT symbol,revision,reference_price_minor,added_at,active FROM watchlist WHERE credential=$1 ORDER BY added_at DESC", key[:])
