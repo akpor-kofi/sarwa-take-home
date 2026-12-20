@@ -7,12 +7,15 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useHasWatchQuotes } from '@/shared/hooks/use-market';
+import { usePreference } from '@/shared/hooks/use-preference';
 import { useTheme } from '@/shared/ui';
 import { useMarkets, type Tab } from './hooks/use-markets';
 import { MarketSearch } from './sections/market-search';
-import { catalogFooter, EmptyList } from './sections/list-states';
-import { StockList } from './sections/stock-list';
+import { AllStocks } from './sections/all-stocks';
+import { WatchlistStocks } from './sections/watchlist-stocks';
 import { WatchlistSummary, PeriodMenu } from './sections/watchlist-summary';
+import type { WatchPeriod } from './model/watchlist-summary';
 import { styles, CAPSULE_LIFT } from './styles';
 import { SegmentedControl } from '@/shared/ui/SegmentedControl';
 import { layout } from '@/shared/ui/foundations';
@@ -41,27 +44,16 @@ export function MarketsScreen() {
   const scrollY = useSharedValue(0);
   const watchY = useSharedValue(0);
 
-  const {
-    market,
-    references,
-    tab,
-    selectTab,
-    watchSymbols,
-    emptyWatchlist,
-    summary,
-    period,
-    setPeriod,
-    query,
-    changeQuery,
-    closeSearch,
-  } = useMarkets(width < 365 || window.fontScale > 1.1);
+  const { market, references, tab, selectTab, query, changeQuery } = useMarkets();
+  const [period, setPeriod] = usePreference<WatchPeriod>('watchlist-period', 'today');
+  const hasWatchQuotes = useHasWatchQuotes();
+  const showingAll = tab === 'all';
+  const showingSummary = !showingAll && hasWatchQuotes;
   const term = query.trim();
-  const collapse = useDerivedValue(() =>
-    Math.min(Math.max((tab === 'all' ? scrollY.value : watchY.value) / COLLAPSE_SCROLL, 0), 1),
-  );
+  const activeY = showingAll ? scrollY : watchY;
+  const collapse = useDerivedValue(() => Math.min(Math.max(activeY.value / COLLAPSE_SCROLL, 0), 1));
 
-  const { setVisible, loadMore } = market;
-  const headerHeight = summary ? HEADER_WATCHLIST : HEADER_ALL;
+  const headerHeight = showingSummary ? HEADER_WATCHLIST : HEADER_ALL;
 
   const choose = (next: Tab) => {
     if (next === tab) return;
@@ -84,8 +76,7 @@ export function MarketsScreen() {
     top: top + CAPSULE_TOP - CAPSULE_LIFT * collapse.value,
   }));
   const unavailable =
-    tab === 'all' && !term && !market.symbols.length && !!market.error && !market.loading;
-  const empty = <EmptyList market={market} tab={tab} term={term} onBrowse={() => choose('all')} />;
+    showingAll && !term && !market.symbols.length && !!market.error && !market.loading;
 
   return (
     <View
@@ -93,31 +84,27 @@ export function MarketsScreen() {
       onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
     >
       {/* Keep the catalog viewport intact when the user checks their watchlist. */}
-      {tab === 'watchlist' && (
-        <StockList
-          active
-          mode={period}
-          symbols={watchSymbols}
+      {!showingAll && (
+        <WatchlistStocks
           references={references}
+          term={term}
+          period={period}
           top={top + headerHeight}
           scrollY={watchY}
           open={open}
-          setVisible={setVisible}
-          empty={watchSymbols.length ? undefined : empty}
+          setVisible={market.setVisible}
+          onBrowse={() => choose('all')}
         />
       )}
-      <StockList
-        active={tab === 'all'}
-        mode="all"
-        symbols={market.symbols}
+      <AllStocks
+        active={showingAll}
+        market={market}
         references={references}
+        term={term}
+        width={width}
         top={top + HEADER_ALL}
         scrollY={scrollY}
         open={open}
-        setVisible={setVisible}
-        loadMore={market.hasMore ? loadMore : undefined}
-        footer={catalogFooter(market, width)}
-        empty={tab === 'all' && !market.symbols.length ? empty : undefined}
       />
 
       <Animated.View style={[styles.header, { backgroundColor: t.bg }, headerStyle]}>
@@ -130,7 +117,7 @@ export function MarketsScreen() {
             collapse={collapse}
             query={query}
             onChange={changeQuery}
-            onClose={closeSearch}
+            onClose={() => changeQuery('')}
           />
         )}
         <Animated.View style={[styles.capsule, capsuleStyle]}>
@@ -142,19 +129,23 @@ export function MarketsScreen() {
           />
         </Animated.View>
 
-        {summary && (
+        {showingSummary && (
           <WatchlistSummary
             top={top}
             collapse={collapse}
-            summary={summary}
+            references={references}
+            period={period}
+            compact={width < 365 || window.fontScale > 1.1}
             menu={menu}
             onToggle={() => setMenu((shown) => !shown)}
           />
         )}
-        {!emptyWatchlist && <View style={[styles.divider, { backgroundColor: t.divider }]} />}
+        {(showingAll || references.size > 0) && (
+          <View style={[styles.divider, { backgroundColor: t.divider }]} />
+        )}
       </Animated.View>
 
-      {menu && summary && (
+      {menu && showingSummary && (
         <PeriodMenu
           top={top}
           collapse={collapse}

@@ -7,7 +7,9 @@ import Animated, {
 } from 'react-native-reanimated';
 import { Check, ChevronDown, ChevronUp } from 'lucide-react-native';
 import { useTheme } from '@/shared/ui';
-import type { watchlistSummary, WatchPeriod } from '../model/watchlist-summary';
+import type { WatchItem } from '@/shared/data/types';
+import { useWatchStocks } from '@/shared/hooks/use-market';
+import { watchlistSummary, type WatchPeriod } from '../model/watchlist-summary';
 import { styles, CAPSULE_LIFT } from '../styles';
 import { duration } from '@/shared/ui/foundations';
 
@@ -16,12 +18,28 @@ interface Position {
   collapse: SharedValue<number>;
 }
 interface SummaryProps extends Position {
-  summary: ReturnType<typeof watchlistSummary>;
+  references: Map<string, WatchItem>;
+  period: WatchPeriod;
+  compact: boolean;
   menu: boolean;
   onToggle: () => void;
 }
-export function WatchlistSummary({ summary, menu, onToggle, top, collapse }: SummaryProps) {
-  const { up, down, flat, summaryLabel, periodLabel } = summary;
+export function WatchlistSummary({
+  references,
+  period,
+  compact,
+  menu,
+  onToggle,
+  top,
+  collapse,
+}: SummaryProps) {
+  const watched = useWatchStocks();
+  const { up, down, flat, summaryLabel, periodLabel } = watchlistSummary(
+    watched,
+    references,
+    period,
+    compact,
+  );
   const t = useTheme();
   const periodStyle = useAnimatedStyle(() => ({ top: top + 117 - CAPSULE_LIFT * collapse.value }));
   const barsStyle = useAnimatedStyle(() => ({ top: top + 161 - CAPSULE_LIFT * collapse.value }));

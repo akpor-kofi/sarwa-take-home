@@ -3,6 +3,7 @@ import { client } from '../data/query';
 import { useEffect, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { fetchStock, observe, start, useStore } from '../data/state';
+import { matches, searchLabel, searchTerms } from '../data/search';
 import type { Market } from '../data/types';
 
 function useBootstrap() {
@@ -57,11 +58,28 @@ export function useConnecting() {
   return pending && waited;
 }
 
-export function useWatchStocks(enabled: boolean) {
-  useBootstrap();
+// Live quotes for saved stocks. Subscribe where they are drawn, since every tick re-renders.
+export function useWatchStocks() {
   return useStore(
     useShallow(({ quotes, watchlist }) =>
-      enabled ? watchlist.map((item) => quotes[item.symbol]).filter(Boolean) : [],
+      watchlist.map((item) => quotes[item.symbol]).filter(Boolean),
     ),
   );
+}
+
+// Which saved stocks to list. A price tick leaves this unchanged.
+export function useWatchSymbols(term: string) {
+  const terms = searchTerms(term);
+  return useStore(
+    useShallow(({ quotes, watchlist }) =>
+      watchlist
+        .map((item) => quotes[item.symbol])
+        .filter((stock) => stock && (!term || matches(searchLabel(stock), terms)))
+        .map((stock) => stock.symbol),
+    ),
+  );
+}
+
+export function useHasWatchQuotes() {
+  return useStore(({ quotes, watchlist }) => watchlist.some((item) => quotes[item.symbol]));
 }

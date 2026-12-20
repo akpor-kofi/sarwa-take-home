@@ -50,6 +50,21 @@ On native, the scroll-linked title runs on the UI thread via Reanimated. Press h
 
 In a separate development run on the same simulator with 100 stocks and two saved, the median longest JS frame gap on return to All fell from 62 to 17 ms over three trials per version. React Profiler measured 75 to 4 ms of cumulative render time in the first 450 ms. Search went from 101 to 34 ms between the first animation sample and halfway open. That last measure excludes keyboard readiness.
 
+### Which part of the screen listens to prices?
+
+All and Watchlist share the search, title and switch, so they live on one route. Each has its own component: [AllStocks](../apps/client/src/features/markets/sections/all-stocks.tsx) stays mounted to keep its scroll position, and [WatchlistStocks](../apps/client/src/features/markets/sections/watchlist-stocks.tsx) mounts when opened.
+
+The Markets screen used to read the saved stocks’ live prices and pass them down. Every price update on Watchlist therefore re-rendered the header, the switch and the list container. Now only the rows and the summary subscribe to prices. The list subscribes to its symbols, which a price change leaves alone.
+
+| Watchlist open for 60 seconds | Before | After |
+| --- | ---: | ---: |
+| Screen, header, switch and list renders, each | 60 | 0 |
+| Summary renders | 60 | 60 |
+| Row renders | 515 | 515 |
+| React render time | 2,055 ms | 1,607 ms |
+
+Figures are medians of [three runs per version](watchlist-render-runs.csv) with ten saved stocks, using React Profiler in a development build (Expo Go, iPhone 17 Pro simulator, iOS 26.2). Render time fell 22%, or about 7 ms per second. Switching tabs took about as long as before. I excluded and replaced one run because the tab changed partway through.
+
 ### Post-submission follow-up · Search with partial data
 
 Typing `Apple AAPL` used to show Apple briefly, then lose it when the server answered. The client searched name first and the API searched ticker first. The [client](../apps/client/src/shared/data/search.ts) and [Go API](../apps/api/internal/market/snapshot.go) now require every word to match somewhere in the ticker or company name, in either order.
