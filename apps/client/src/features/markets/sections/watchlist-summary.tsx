@@ -10,7 +10,7 @@ import { useTheme } from '@/shared/ui';
 import type { WatchItem } from '@/shared/data/types';
 import { useWatchStocks } from '@/shared/hooks/use-market';
 import { watchlistSummary, type WatchPeriod } from '../model/watchlist-summary';
-import { styles, CAPSULE_LIFT } from '../styles';
+import { styles, CAPSULE_LIFT, HEADER_LIFT, HEADER_WATCHLIST } from '../styles';
 import { duration } from '@/shared/ui/foundations';
 
 interface Position {
@@ -41,11 +41,17 @@ export function WatchlistSummary({
     compact,
   );
   const t = useTheme();
+  const stripStyle = useAnimatedStyle(() => ({
+    height: top + HEADER_WATCHLIST - HEADER_LIFT * collapse.value,
+  }));
   const periodStyle = useAnimatedStyle(() => ({ top: top + 117 - CAPSULE_LIFT * collapse.value }));
   const barsStyle = useAnimatedStyle(() => ({ top: top + 161 - CAPSULE_LIFT * collapse.value }));
   return (
-    <>
-      <Animated.View style={[styles.period, periodStyle]}>
+    <Animated.View
+      pointerEvents="box-none"
+      style={[styles.strip, { backgroundColor: t.bg }, stripStyle]}
+    >
+      <Animated.View pointerEvents="box-none" style={[styles.period, periodStyle]}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`${summaryLabel} ${periodLabel}. Change period`}
@@ -81,7 +87,8 @@ export function WatchlistSummary({
         {flat > 0 && <View style={[styles.bar, { flex: flat, backgroundColor: t.muted }]} />}
         {down > 0 && <View style={[styles.bar, { flex: down, backgroundColor: t.negative }]} />}
       </Animated.View>
-    </>
+      <View style={[styles.divider, { backgroundColor: t.divider }]} />
+    </Animated.View>
   );
 }
 interface MenuProps extends Position {

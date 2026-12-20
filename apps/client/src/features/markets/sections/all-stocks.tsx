@@ -1,6 +1,7 @@
 import type { SharedValue } from 'react-native-reanimated';
 import type { Market, WatchItem } from '@/shared/data/types';
 import { Unavailable } from '@/shared/ui/Unavailable';
+import type { ListSwipe } from '../hooks/use-tab-swipe';
 import { catalogFooter, NoMatches, Notice } from './list-states';
 import { StockList } from './stock-list';
 import { Skeletons } from './stock-skeletons';
@@ -13,25 +14,20 @@ interface Props {
   width: number;
   top: number;
   scrollY: SharedValue<number>;
+  swipe: ListSwipe;
   open: (symbol: string) => void;
 }
 
-export function AllStocks({ active, market, references, term, width, top, scrollY, open }: Props) {
+export function AllStocks({ market, term, width, ...list }: Props) {
   return (
     <StockList
-      active={active}
+      {...list}
       mode="all"
       symbols={market.symbols}
-      references={references}
-      top={top}
-      scrollY={scrollY}
-      open={open}
       setVisible={market.setVisible}
       loadMore={market.hasMore ? market.loadMore : undefined}
       footer={catalogFooter(market, width)}
-      empty={
-        active && !market.symbols.length ? <EmptyCatalog market={market} term={term} /> : undefined
-      }
+      empty={market.symbols.length ? undefined : <EmptyCatalog market={market} term={term} />}
     />
   );
 }

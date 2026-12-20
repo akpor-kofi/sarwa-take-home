@@ -13,6 +13,7 @@ import Animated, {
 import Svg, { Path } from 'react-native-svg';
 import { Star } from 'lucide-react-native';
 import { ActionButton } from '@/shared/ui/ActionButton';
+import { useOnScreen } from '@/shared/hooks/use-market';
 import { useTheme } from '@/shared/ui';
 import { duration, font, layout, radius, space, typography } from '@/shared/ui/foundations';
 
@@ -23,14 +24,16 @@ const SESSION =
 export function EmptyWatchlist({ onBrowse }: { onBrowse: () => void }) {
   const t = useTheme();
   const reduced = useReducedMotion();
+  const onScreen = useOnScreen();
   const time = useSharedValue(0);
   useEffect(() => {
-    if (reduced) return;
+    if (reduced || !onScreen) return;
+    time.value = 0;
     time.value = withDelay(
       500,
       withRepeat(withTiming(1, { duration: duration.watchlistDemo, easing: Easing.linear }), 2),
     );
-  }, [reduced, time]);
+  }, [reduced, onScreen, time]);
 
   const saved = useAnimatedStyle(() => ({
     opacity: interpolate(time.value, [0.38, 0.42, 0.86, 0.94], [0, 1, 1, 0], 'clamp'),

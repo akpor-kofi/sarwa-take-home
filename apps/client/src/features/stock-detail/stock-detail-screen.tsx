@@ -85,7 +85,10 @@ export function StockDetailScreen() {
         />
       )}
       {stock || loading ? (
-        <ScrollView contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 28) }}>
+        <ScrollView
+          alwaysBounceVertical={false}
+          contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 28) }}
+        >
           <Quote key={symbol} stock={stock} />
           <DayRange stock={stock} />
         </ScrollView>

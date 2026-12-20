@@ -1,10 +1,17 @@
 import { StyleSheet } from 'react-native';
 import { font, layout, radius, space, typography } from '@/shared/ui/foundations';
 
+// Vertical positions are measured from the bottom of the status bar.
 export const CAPSULE_LIFT = 22;
+export const HEADER_LIFT = 26;
+export const HEADER_ALL = 129;
+export const HEADER_WATCHLIST = 180;
 export const styles = StyleSheet.create({
   root: { flex: 1 },
+  pages: { flex: 1, overflow: 'hidden' },
   header: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 2 },
+  // Sits under the shared header, above the watchlist.
+  strip: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 1 },
   title: {
     position: 'absolute',
     left: layout.gutter,

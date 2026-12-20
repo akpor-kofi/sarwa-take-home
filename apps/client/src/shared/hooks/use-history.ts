@@ -5,7 +5,7 @@ import { marketDay, withQuote } from '../data/series';
 import { history } from '../data/api';
 import { useStore } from '../data/state';
 import * as storage from '../data/storage';
-import { useQuote } from './use-market';
+import { useOnScreen, useQuote } from './use-market';
 import type { History, Period } from '../data/types';
 import { createHistoryCache } from '../data/historyCache';
 
@@ -13,13 +13,14 @@ const cache = createHistoryCache(storage);
 
 export function useHistory(symbol: string, period: Period, since?: string) {
   const quote = useQuote(symbol);
+  const onScreen = useOnScreen();
   const status = useStore((s) => s.status);
   const key = ['bars', symbol, period, since].join('/');
   const [cached, setCached] = useState<{ key: string; data: History }>();
   const query = useQuery(
     {
       queryKey: [key],
-      enabled: !!symbol,
+      enabled: !!symbol && onScreen,
       queryFn: async () => {
         const data = await history(symbol, period, since);
         void cache(key, data);
@@ -51,8 +52,8 @@ export function useHistory(symbol: string, period: Period, since?: string) {
   const reload = query.refetch;
   const day = quote && marketDay(quote.quotedAt);
   useEffect(() => {
-    if (symbol && status === 'online') void reload({ cancelRefetch: false });
-  }, [status, day, symbol, reload]);
+    if (symbol && onScreen && status === 'online') void reload({ cancelRefetch: false });
+  }, [status, day, symbol, onScreen, reload]);
 
   const bars = query.data ?? (cached?.key === key ? cached.data : undefined);
   const points = withQuote(bars?.points ?? [], quote, period, since);

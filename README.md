@@ -26,7 +26,7 @@ Press **w** for web. For a native build, run `pnpm ios` or `pnpm android` in a s
 ## What to try
 
 1. **Open Apple and drag across the chart.** Hold through a price change. The date and price stay under your control until you release. Try 1D, 1W, 1M, YTD and 1Y.
-2. **Star a few stocks.** In Watchlist, tap **today** and choose **Since added**. Each percentage and sparkline now starts from when you saved that stock. The strip counts gains, flat prices and losses. It answers “How are the companies I picked doing?” without implying you own shares.
+2. **Star a few stocks, then swipe left to Watchlist.** There, tap **today** and choose **Since added**. Each percentage and sparkline now starts from when you saved that stock. The strip counts gains, flat prices and losses. It answers “How are the companies I picked doing?” without implying you own shares.
 3. **Try offline mode.** After opening a chart, disconnect the device from the internet and change a star. Reconnect to see prices catch up while your last choice sticks. For a [restart test with the local API](docs/running.md#try-it), leave Metro running.
 
 ## How I approached the UI

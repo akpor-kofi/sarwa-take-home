@@ -37,6 +37,8 @@ export default function Layout() {
               headerShown: false,
               contentStyle: { backgroundColor: theme.bg },
               gestureEnabled: true,
+              // Swipe back from anywhere. iOS 26 does this by default, earlier versions don't.
+              fullScreenGestureEnabled: true,
               animation: 'slide_from_right',
             }}
           />

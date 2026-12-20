@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useMarket } from '@/shared/hooks/use-market';
 
 export type Tab = 'all' | 'watchlist';
@@ -13,13 +13,17 @@ export function useMarkets() {
     [market.watchlist],
   );
 
-  function selectTab(next: Tab) {
-    market.setSearch(next === 'all' ? query : null);
-    setTab(next);
-  }
+  const { setSearch } = market;
+  const selectTab = useCallback(
+    (next: Tab) => {
+      setSearch(next === 'all' ? query : null);
+      setTab(next);
+    },
+    [setSearch, query],
+  );
   function changeQuery(text: string) {
     setQuery(text);
-    if (tab === 'all') market.setSearch(text);
+    if (tab === 'all') setSearch(text);
   }
   return { market, references, tab, selectTab, query, changeQuery };
 }

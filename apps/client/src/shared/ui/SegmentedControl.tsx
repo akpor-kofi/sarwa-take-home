@@ -1,22 +1,29 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated';
+import Animated, { clamp, useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import { fixed, font, layout, radius, space, typography } from './foundations';
-import { slide } from './slide';
 import { useTheme } from './theme';
 
 type Props<T extends string> = {
   options: readonly [{ value: T; label: string }, ...{ value: T; label: string }[]];
   value: NoInfer<T>;
   onChange: (value: T) => void;
+  /** Position between options, so the pill can follow a swipe. */
+  progress: SharedValue<number>;
   width: number;
 };
 
-export function SegmentedControl<T extends string>({ options, value, onChange, width }: Props<T>) {
+export function SegmentedControl<T extends string>({
+  options,
+  value,
+  onChange,
+  progress,
+  width,
+}: Props<T>) {
   const t = useTheme();
-  const index = options.findIndex((option) => option.value === value);
+  const last = options.length - 1;
   const pillWidth = (width - 2 * space.xs) / options.length;
   const pillStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: withTiming(index * pillWidth, slide) }],
+    transform: [{ translateX: clamp(progress.value, 0, last) * pillWidth }],
   }));
   return (
     <View accessibilityRole="tablist" style={[styles.capsule, { width, backgroundColor: t.track }]}>

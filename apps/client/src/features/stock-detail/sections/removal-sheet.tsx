@@ -31,6 +31,7 @@ export function RemovalSheet({ name, item, onClose, onRemove }: Props) {
         <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={onClose} />
         <ScrollView
           accessibilityViewIsModal
+          alwaysBounceVertical={false}
           style={[styles.sheet, { backgroundColor: t.bg }]}
           contentContainerStyle={{ paddingBottom: Math.max(32, bottom + 10) }}
         >

@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { client } from '../data/query';
 import { useIsFocused } from 'expo-router';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { createContext, use, useEffect, useState, useSyncExternalStore } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { fetchStock, observe, start, useStore } from '../data/state';
 import { matches, searchLabel, searchTerms } from '../data/search';
@@ -43,11 +43,18 @@ export function useStock(symbol: string) {
 
 const ignore = () => () => {};
 
-// Markets stays mounted behind an open stock. Stop following prices while it is
-// covered, then catch up on return.
-function useLive<T>(select: (state: ReturnType<typeof useStore.getState>) => T) {
+// False inside a tab that is off screen.
+export const OnScreen = createContext(true);
+
+export function useOnScreen() {
   const focused = useIsFocused();
-  return useSyncExternalStore(focused ? useStore.subscribe : ignore, () =>
+  return use(OnScreen) && focused;
+}
+
+// Markets stays mounted behind an open stock, and both tabs stay mounted for swiping.
+// Stop following prices while they are hidden, then catch up on return.
+function useLive<T>(select: (state: ReturnType<typeof useStore.getState>) => T) {
+  return useSyncExternalStore(useOnScreen() ? useStore.subscribe : ignore, () =>
     select(useStore.getState()),
   );
 }

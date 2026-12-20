@@ -1,6 +1,7 @@
 // Milliseconds. Native rolls individual digits, web shifts them within the line box.
 export const duration = {
   slide: 180,
+  swipeSettle: 250,
   price: 220,
   webPrice: 180,
   connectionFade: 220,
