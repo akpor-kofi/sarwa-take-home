@@ -13,7 +13,7 @@ Press **w** for web. For native builds, use `pnpm ios` with Xcode and CocoaPods 
 
 ## Local backend
 
-With Docker Compose v2 installed, stop the current Metro process, then run `pnpm dev:local` from the root. Compose builds the Go API, starts PostgreSQL 17 and Durable Streams, and prepares the database. The command starts Metro with `EXPO_PUBLIC_API_URL=local`. Stop the stack with `docker compose down`. Named volumes retain the market clock, history and watchlists.
+With Docker Compose v2 installed, stop the current Metro process, then run `pnpm dev:local` from the root. Compose builds the Go API, starts PostgreSQL 17 and Durable Streams, and prepares the database. The command starts Metro with `EXPO_PUBLIC_API_URL=local`. Stop the stack with `docker compose down`. Named volumes retain history and watchlists. Use `docker compose down -v` to start fresh.
 
 To select a backend manually, set one value in `apps/client/.env.local` and restart Metro with `pnpm dev`. Remove the override to return to Railway. Keep this file out of Git.
 
