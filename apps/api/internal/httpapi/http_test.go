@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -19,9 +20,16 @@ import (
 
 func testServer() http.Handler {
 	now := time.Now()
-	m := market.New(now, 8, 42)
+	m := market.New(8, 42)
 	m.Tick(now)
 	return New(m, watchlist.NewMemory(), nil, "")
+}
+
+type brokenArchive struct{}
+
+func (brokenArchive) Ping(context.Context) error { return errors.New("down") }
+func (brokenArchive) ReadCloses(context.Context, *market.History) error {
+	return errors.New("down")
 }
 
 func request(t *testing.T, s http.Handler, method, path, token, body string, want int, target any) {
@@ -61,6 +69,40 @@ func TestHTTP(t *testing.T) {
 	}
 	request(t, s, "GET", "/v1/stocks/QQQQ", "", "", 404, nil)
 	request(t, s, "GET", "/v1/stocks?limit=-1", "", "", 400, nil)
+}
+
+func TestHistoryWithoutArchive(t *testing.T) {
+	m := market.New(1, 42)
+	m.Tick(time.Now())
+	s := New(m, watchlist.NewMemory(), brokenArchive{}, "")
+	var got market.History
+	request(t, s, "GET", "/v1/stocks/AAPL/history?period=1W", "", "", 200, &got)
+	if len(got.Points) != 337 {
+		t.Fatalf("got %d points", len(got.Points))
+	}
+	request(t, s, "GET", "/health/ready", "", "", 503, nil)
+	request(t, s, "GET", "/health/live", "", "", 200, nil)
+}
+
+func TestFutureSaveUsesCurrentQuote(t *testing.T) {
+	m := market.New(1, 42)
+	m.Tick(time.Now())
+	s := New(m, watchlist.NewMemory(), nil, "")
+	quote, _ := m.Snapshot().Lookup("AAPL")
+	var user struct{ Token string }
+	request(t, s, "POST", "/v1/installations", "", "", 201, &user)
+	save := func(revision int, added time.Time) watchlist.Entry {
+		body, _ := json.Marshal(watchlist.Entry{Revision: int64(revision), Price: 12345, Added: added})
+		var saved watchlist.Entry
+		request(t, s, "PUT", "/v1/watchlist/AAPL", user.Token, string(body), 200, &saved)
+		return saved
+	}
+	if saved := save(1, quote.At.AddDate(0, 1, 0)); !saved.Added.Equal(quote.At) || saved.Price != quote.Price {
+		t.Fatal(saved)
+	}
+	if saved := save(2, quote.At); saved.Price != 12345 {
+		t.Fatal(saved)
+	}
 }
 
 func TestSocket(t *testing.T) {
@@ -108,7 +150,7 @@ func TestRegistrationLimit(t *testing.T) {
 // without repeating or skipping symbols as prices change.
 func TestFullCatalogPagination(t *testing.T) {
 	now := time.Now()
-	m := market.New(now, 10000, 42)
+	m := market.New(10000, 42)
 	m.Tick(now)
 	s := New(m, watchlist.NewMemory(), nil, "")
 	ordered, _ := m.Snapshot().Page(0, 10000, "", nil)

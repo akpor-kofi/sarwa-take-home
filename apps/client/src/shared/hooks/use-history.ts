@@ -1,7 +1,7 @@
 import { client } from '../data/query';
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { withQuote } from '../data/series';
+import { marketDay, withQuote } from '../data/series';
 import { history } from '../data/api';
 import { useStore } from '../data/state';
 import * as storage from '../data/storage';
@@ -48,7 +48,7 @@ export function useHistory(symbol: string, period: Period, since?: string) {
     };
   }, [key, symbol, hasData]);
   const reload = query.refetch;
-  const day = quote?.quotedAt.slice(0, 10);
+  const day = quote && marketDay(quote.quotedAt);
   useEffect(() => {
     if (symbol && status === 'online') void reload({ cancelRefetch: false });
   }, [status, day, symbol, reload]);

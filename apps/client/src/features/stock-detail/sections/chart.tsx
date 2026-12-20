@@ -61,7 +61,7 @@ export function Chart({ points, preview, period, baseline, onSelect }: Props) {
   const halo = useAnimatedProps(() => ({ cy: y.value }));
   const gradient = 'shade' + useId().replace(/[^a-z0-9]/gi, '');
   const labels = useMemo(() => tickLabels(visible, period, width), [visible, period, width]);
-  const markerWidth = period === '1W' ? 168 : 120;
+  const markerWidth = period === '1D' || period === '1W' ? 168 : 120;
   return (
     <Animated.View
       entering={reduced ? undefined : FadeIn.duration(duration.chartEnter)}
@@ -177,8 +177,8 @@ export function Chart({ points, preview, period, baseline, onSelect }: Props) {
           style={{
             position: 'absolute',
             top: 261,
-            left: ratio === 0 ? 20 : ratio === 1 ? width - 90 : ratio * (width - 14) - 35,
-            width: 70,
+            left: ratio === 0 ? 20 : ratio === 1 ? width - 110 : ratio * (width - 14) - 45,
+            width: 90,
             ...typography.axis,
             color: theme.muted,
             textAlign: ratio === 0 ? 'left' : ratio === 1 ? 'right' : 'center',

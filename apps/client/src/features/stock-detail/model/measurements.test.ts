@@ -31,14 +31,19 @@ test('out-of-range references stay on the plot, and markers stay on the rail', (
 });
 
 test('intraday clock follows Eastern daylight and standard time', () => {
-  assert.equal(dateLabel('2026-07-01T13:30:00Z', '1D', true), '9:30 AM ET');
-  assert.equal(dateLabel('2026-12-18T14:30:00Z', '1D', true), '9:30 AM ET');
+  assert.equal(dateLabel('2026-07-01T13:30:00Z', '1D', true), 'Jul 1 · 9:30 AM ET');
+  assert.equal(dateLabel('2026-12-18T14:30:00Z', '1D', true), 'Dec 18 · 9:30 AM ET');
   assert.equal(dateLabel('2026-12-18T14:30:00Z', '1Y', true), 'Dec 18, 2026');
-  const points = Array.from({ length: 10 }, (_, i) => ({
-    time: `2026-12-18T14:${30 + i}:00Z`,
+});
+
+test('the 24-hour axis is unambiguous and drops a label on narrow screens', () => {
+  const end = Date.parse('2026-12-18T20:55:00Z');
+  const points = Array.from({ length: 289 }, (_, i) => ({
+    time: new Date(end - (288 - i) * 300_000).toISOString(),
     priceMinor: i,
   }));
-  assert.equal(tickLabels(points, '1D', 320).length, 4);
-  assert.equal(tickLabels(points, '1D', 390).at(-1)?.text, '9:39 ET');
+  const labels = (width: number) => tickLabels(points, '1D', width).map((label) => label.text);
+  assert.deepEqual(labels(320), ['3:55 PM', '3:55 AM', '3:55 PM ET']);
+  assert.deepEqual(labels(390), ['3:55 PM', '11:55 PM', '7:55 AM', '3:55 PM ET']);
   assert.deepEqual(tickLabels([], '1D', 320), []);
 });

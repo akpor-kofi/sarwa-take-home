@@ -9,9 +9,7 @@ CREATE TABLE watchlist (
  added_at timestamptz NOT NULL,
  PRIMARY KEY(credential,symbol)
 );
-CREATE TABLE simulation (singleton boolean PRIMARY KEY CHECK (singleton), started_at timestamptz NOT NULL);
-INSERT INTO simulation VALUES(true, date_trunc('second',now()));
 CREATE TABLE bars (symbol text, interval_seconds integer, stamp timestamptz, price_minor integer NOT NULL, PRIMARY KEY(symbol,interval_seconds,stamp));
 CREATE TABLE stream_checkpoint (stream text PRIMARY KEY, next_offset text NOT NULL);
 -- +goose Down
-DROP TABLE stream_checkpoint,bars,simulation,watchlist,installations;
+DROP TABLE stream_checkpoint,bars,watchlist,installations;

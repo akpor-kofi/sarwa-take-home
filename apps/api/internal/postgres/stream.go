@@ -15,6 +15,13 @@ import (
 
 var streamHTTP = &http.Client{Timeout: 8 * time.Second}
 
+// The server holds an idle read open for about 30 seconds. The rest allows for
+// storing a long backlog while its response is read.
+var longPollHTTP = &http.Client{Timeout: 5 * time.Minute}
+
+// startOffset reads a stream from its first event.
+const startOffset = "-1"
+
 func transfer(ctx context.Context, method, endpoint string, data []byte) error {
 	req, err := http.NewRequestWithContext(ctx, method, endpoint, bytes.NewReader(data))
 	if err != nil {
@@ -32,17 +39,18 @@ func transfer(ctx context.Context, method, endpoint string, data []byte) error {
 	return nil
 }
 
+// catchUp stores the next events, waiting for some when there are none.
 func (d *Store) catchUp(ctx context.Context, stream string) error {
 	var offset string
-	err := d.pool.QueryRow(ctx, "SELECT COALESCE((SELECT next_offset FROM stream_checkpoint WHERE stream=$1),'-1')", stream).Scan(&offset)
+	err := d.pool.QueryRow(ctx, "SELECT COALESCE((SELECT next_offset FROM stream_checkpoint WHERE stream=$1),$2)", stream, startOffset).Scan(&offset)
 	if err != nil {
 		return err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, stream+"?offset="+url.QueryEscape(offset), nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, stream+"?live=long-poll&offset="+url.QueryEscape(offset), nil)
 	if err != nil {
 		return err
 	}
-	resp, err := streamHTTP.Do(req)
+	resp, err := longPollHTTP.Do(req)
 	if err != nil {
 		return err
 	}
@@ -54,7 +62,12 @@ func (d *Store) catchUp(ctx context.Context, stream string) error {
 	if next == "" {
 		return fmt.Errorf("missing stream offset")
 	}
-	if next == offset {
+	if next < offset {
+		// Offsets only grow, so an earlier tail means the log was replaced.
+		slog.Warn("history stream replaced, reading from the start")
+		return d.persist(ctx, nil, stream, startOffset)
+	}
+	if next == offset || resp.StatusCode == http.StatusNoContent {
 		return nil
 	}
 
@@ -84,52 +97,42 @@ func (d *Store) catchUp(ctx context.Context, stream string) error {
 	return d.persist(ctx, events, stream, next)
 }
 
-func (d *Store) Archive(ctx context.Context, m *market.Simulator, stream string) {
-	if stream != "" {
-		for {
-			if err := transfer(ctx, "PUT", stream, nil); err == nil {
-				break
-			} else {
-				slog.Warn("stream creation", "error", err)
-			}
-			select {
-			case <-ctx.Done():
-				return
-			case <-time.After(5 * time.Second):
-			}
-		}
-		go func() {
-			ticker := time.NewTicker(5 * time.Second)
-			defer ticker.Stop()
-			for {
-				if err := d.catchUp(ctx, stream); err != nil {
-					slog.Warn("history consumer", "error", err)
-				}
-				select {
-				case <-ctx.Done():
-					return
-				case <-ticker.C:
-				}
-			}
-		}()
-	}
-	// Resume from the last materialized minute. Duplicate appends after a crash
-	// are safe because the storage key is (symbol, interval, timestamp).
-	var cursor time.Time
-	if err := d.pool.QueryRow(ctx, "SELECT max(stamp) FROM bars WHERE interval_seconds=60").Scan(&cursor); err != nil {
-		slog.Error("history cursor", "error", err)
-		return
-	}
-
+func (d *Store) consume(ctx context.Context, stream string) {
 	for {
-		batch := m.NextCloses(cursor)
-		if len(batch) == 0 {
-			select {
-			case <-ctx.Done():
-				return
-			case <-time.After(2 * time.Second):
+		// Some responses arrive at once without data, such as from a closed stream.
+		delay := time.Second
+		if err := d.catchUp(ctx, stream); err != nil && ctx.Err() == nil {
+			slog.Warn("history consumer", "error", err)
+			delay = retryDelay
+		}
+		if !pause(ctx, delay) {
+			return
+		}
+	}
+}
+
+// produce publishes each close after cursor, or stores it directly without a
+// stream. Repeats after a crash are safe because the storage key is (symbol,
+// interval, timestamp).
+func (d *Store) produce(ctx context.Context, m *market.Simulator, stream string, cursor time.Time) {
+	created := stream == ""
+	for {
+		if !created {
+			if err := transfer(ctx, "PUT", stream, nil); err != nil {
+				slog.Warn("stream creation", "error", err)
+				if !pause(ctx, retryDelay) {
+					return
+				}
 				continue
 			}
+			created = true
+		}
+		batch := m.NextCloses(cursor)
+		if len(batch) == 0 {
+			if !pause(ctx, 2*time.Second) {
+				return
+			}
+			continue
 		}
 		var err error
 		if stream == "" {
@@ -137,16 +140,16 @@ func (d *Store) Archive(ctx context.Context, m *market.Simulator, stream string)
 		} else {
 			payload, _ := json.Marshal(batch)
 			err = transfer(ctx, "POST", stream, payload)
+			// The service may have lost its data, so create the stream again.
+			created = err == nil
 		}
 		if err == nil {
 			cursor = batch[0].At
 			continue
 		}
 		slog.Warn("history append", "error", err)
-		select {
-		case <-ctx.Done():
+		if !pause(ctx, retryDelay) {
 			return
-		case <-time.After(5 * time.Second):
 		}
 	}
 }

@@ -71,7 +71,8 @@ func (s *server) watch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	symbol := r.PathValue("symbol")
-	if _, ok := s.market.Snapshot().Lookup(symbol); !ok {
+	quote, ok := s.market.Snapshot().Lookup(symbol)
+	if !ok {
 		reject(w, 404)
 		return
 	}
@@ -84,6 +85,10 @@ func (s *server) watch(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		reject(w, 400)
 		return
+	}
+	if e.Active && e.Added.After(quote.At) {
+		// A save from the future would have no history to chart.
+		e.Added, e.Price = quote.At, quote.Price
 	}
 	saved, err := s.lists.Save(r.Context(), key, e)
 	if err != nil {

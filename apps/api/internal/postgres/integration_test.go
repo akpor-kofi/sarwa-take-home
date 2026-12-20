@@ -14,14 +14,28 @@ import (
 	"sarwa/api/internal/watchlist"
 )
 
-func openTestStore(t *testing.T, url string) (*Store, time.Time) {
+func newMarket() *market.Simulator {
+	m := market.New(8, 42)
+	m.Tick(time.Now())
+	return m
+}
+
+func openTestStore(t *testing.T, m *market.Simulator) (*Store, time.Time) {
 	t.Helper()
-	db, start, err := Open(t.Context(), url)
+	url := os.Getenv("TEST_DATABASE_URL")
+	if url == "" {
+		t.Skip("requires isolated TEST_DATABASE_URL")
+	}
+	db, err := New(t.Context(), url)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(db.Close)
-	return db, start
+	cursor, err := db.prepare(t.Context(), m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return db, cursor
 }
 
 func request(t *testing.T, s http.Handler, method, path, token, body string, want int, target any) {
@@ -63,72 +77,131 @@ func checkWatchlist(t *testing.T, s http.Handler) {
 }
 
 func TestWatchlist(t *testing.T) {
-	now := time.Now()
-	m := market.New(now, 8, 42)
-	m.Tick(now)
-	checkWatchlist(t, httpapi.New(m, watchlist.NewMemory(), nil, ""))
+	checkWatchlist(t, httpapi.New(newMarket(), watchlist.NewMemory(), nil, ""))
+}
+
+func TestUnpreparedStore(t *testing.T) {
+	db, err := New(t.Context(), "postgres://nobody@127.0.0.1:1/none")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	s := httpapi.New(newMarket(), db, db, "")
+	request(t, s, "GET", "/health/ready", "", "", 503, nil)
+	request(t, s, "POST", "/v1/installations", "", "", 503, nil)
+	request(t, s, "GET", "/v1/stocks/AAPL/history?period=1D", "", "", 200, nil)
 }
 
 func TestPostgres(t *testing.T) {
-	url := os.Getenv("TEST_DATABASE_URL")
-	if url == "" {
-		t.Skip("requires isolated TEST_DATABASE_URL")
-	}
-
-	db, start := openTestStore(t, url)
-	m := market.New(start, 8, 42)
-	m.Tick(start)
-	s := httpapi.New(m, db, db, "")
-	checkWatchlist(t, s)
-	if err := db.Seed(t.Context(), m); err != nil {
+	m := newMarket()
+	db, _ := openTestStore(t, m)
+	if _, err := db.pool.Exec(t.Context(), "DELETE FROM bars"); err != nil {
 		t.Fatal(err)
 	}
-	var bars int
-	if err := db.pool.QueryRow(t.Context(), "SELECT count(*) FROM bars").Scan(&bars); err != nil || bars < 13000 {
-		t.Fatal(bars, err)
+	db, cursor := openTestStore(t, m)
+	s := httpapi.New(m, db, db, "")
+	checkWatchlist(t, s)
+	count := func() (bars int) {
+		if err := db.pool.QueryRow(t.Context(), "SELECT count(*) FROM bars").Scan(&bars); err != nil {
+			t.Fatal(err)
+		}
+		return bars
+	}
+	seeded := count()
+	if seeded < 8*(7*288+365) || time.Since(cursor) > 10*time.Minute {
+		t.Fatal(seeded, cursor)
 	}
 	request(t, s, "GET", "/v1/stocks/AAPL/history?period=1D", "", "", 200, nil)
-	if _, other := openTestStore(t, url); !other.Equal(start) {
-		t.Fatal("simulation reset on restart")
+	openTestStore(t, m)
+	if again := count(); again != seeded {
+		t.Fatalf("restart changed %d bars to %d", seeded, again)
 	}
 }
 
-func TestStreamRecovery(t *testing.T) {
-	dsn, base := os.Getenv("TEST_DATABASE_URL"), os.Getenv("TEST_STREAM_URL")
-	if dsn == "" || base == "" {
+func TestStream(t *testing.T) {
+	base := os.Getenv("TEST_STREAM_URL")
+	if base == "" {
 		t.Skip("requires isolated TEST_DATABASE_URL and TEST_STREAM_URL")
 	}
-	db, _ := openTestStore(t, dsn)
+	m := newMarket()
+	db, _ := openTestStore(t, m)
 	ctx := t.Context()
 	stream := base + "/" + time.Now().UTC().Format("20060102150405.000000000")
-	if err := transfer(ctx, "PUT", stream, nil); err != nil {
-		t.Fatal(err)
-	}
-	defer transfer(ctx, "DELETE", stream, nil)
-	stamp := time.Now().UTC().Truncate(time.Second)
-	for i := range 2 {
-		batch := market.CloseBatch{At: stamp.Add(time.Duration(i) * time.Minute), Interval: 60, Prices: map[string]int{"TEST": 1234 + i}}
-		events := make([]market.CloseBatch, 18)
-		for i := range events {
-			events[i] = batch
+	send := func(method string, events ...market.CloseBatch) {
+		t.Helper()
+		var payload []byte
+		if len(events) > 0 {
+			payload, _ = json.Marshal(events)
 		}
-		payload, _ := json.Marshal(events)
-		if err := transfer(ctx, "POST", stream, payload); err != nil {
+		if err := transfer(ctx, method, stream, payload); err != nil {
 			t.Fatal(err)
 		}
+	}
+	catchUp := func() {
+		t.Helper()
 		if err := db.catchUp(ctx, stream); err != nil {
 			t.Fatal(err)
 		}
-		db, _ = openTestStore(t, dsn)
 	}
-	if err := db.catchUp(ctx, stream); err != nil {
+	offset := func() (next string) {
+		t.Helper()
+		if err := db.pool.QueryRow(ctx, "SELECT next_offset FROM stream_checkpoint WHERE stream=$1", stream).Scan(&next); err != nil {
+			t.Fatal(err)
+		}
+		return next
+	}
+	symbol := "T" + stream[len(stream)-9:]
+	const interval = market.FiveMinutes * time.Second
+	stamp := time.Now().UTC().Truncate(interval).Add(-interval)
+	event := func(at time.Time, price int) market.CloseBatch {
+		return market.CloseBatch{At: at, Interval: market.FiveMinutes, Prices: map[string]int{symbol: price}}
+	}
+	// ReadCloses keeps the generated prices, 1 to 3, where nothing is archived.
+	expect := func(want ...int) {
+		t.Helper()
+		h := market.History{Symbol: symbol, Points: []market.Point{
+			{Time: stamp, Price: 1}, {Time: stamp.Add(interval), Price: 2}, {Time: stamp.Add(2 * interval), Price: 3}, {}}}
+		if err := db.ReadCloses(ctx, &h); err != nil {
+			t.Fatal(err)
+		}
+		for i := range want {
+			if h.Points[i].Price != want[i] {
+				t.Fatalf("got %v, want %v", h.Points[:3], want)
+			}
+		}
+	}
+
+	send("PUT")
+	first := make([]market.CloseBatch, 18)
+	for i := range first {
+		first[i] = event(stamp, 1234)
+	}
+	send("POST", first...)
+	catchUp()
+	expect(1234, 2, 3)
+
+	// A restarted server reads only later events.
+	db, _ = openTestStore(t, m)
+	before := offset()
+	send("POST", event(stamp.Add(interval), 1235))
+	catchUp()
+	expect(1234, 1235, 3)
+	if offset() <= before {
+		t.Fatal("checkpoint did not advance")
+	}
+
+	// The replacement log ends before the saved offset.
+	if _, err := db.pool.Exec(ctx, "DELETE FROM bars WHERE symbol=$1", symbol); err != nil {
 		t.Fatal(err)
 	}
-	h := market.History{Symbol: "TEST", Points: []market.Point{{Time: stamp, Price: 1}, {Time: stamp.Add(time.Minute), Price: 2}, {Time: stamp.Add(2 * time.Minute), Price: 3}}}
-	if err := db.ReadCloses(ctx, &h); err != nil {
-		t.Fatal(err)
+	send("DELETE")
+	send("PUT")
+	send("POST", event(stamp, 1300))
+	catchUp()
+	if offset() != startOffset {
+		t.Fatal("kept an offset beyond the tail", offset())
 	}
-	if h.Points[0].Price != 1234 || h.Points[1].Price != 1235 || h.Points[2].Price != 3 {
-		t.Fatal(h)
-	}
+	catchUp()
+	expect(1300, 2, 3)
+	send("DELETE")
 }

@@ -27,8 +27,9 @@ export function dateLabel(date: string, period: Period, detailed = false) {
   const when = new Date(date);
   if (!Number.isFinite(when.getTime())) return '';
   const hhmm = time.format(when).replace(/\s+/g, ' ');
-  if (period === '1D') return detailed ? hhmm + ' ET' : hhmm.slice(0, -3);
-  if (period === '1W' && detailed) return day.format(when) + ' · ' + hhmm + ' ET';
+  if (detailed && (period === '1D' || period === '1W'))
+    return day.format(when) + ' · ' + hhmm + ' ET';
+  if (period === '1D') return hhmm;
   if (period === '1Y' || period === 'YTD')
     return detailed ? fullDate.format(when) : month.format(when);
   return day.format(when);
@@ -61,7 +62,9 @@ export function chartLayout(values: number[], baseline: number, width: number) {
 }
 
 export function tickLabels(points: Point[], period: Period, width: number) {
-  const count = Math.min(points.length, width < 365 ? 4 : 5);
+  // Clock labels carry AM/PM, so fewer of them fit.
+  const fit = (width < 365 ? 4 : 5) - (period === '1D' ? 1 : 0);
+  const count = Math.min(points.length, fit);
   const labels: { text: string; ratio: number }[] = [];
   for (let i = 0; i < count; i++) {
     const idx = Math.round((i * (points.length - 1)) / Math.max(count - 1, 1));

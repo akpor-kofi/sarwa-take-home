@@ -9,8 +9,8 @@ import (
 	"sarwa/api/internal/market"
 )
 
-// Seed commits the initial set of completed observations atomically.
-func (d *Store) Seed(ctx context.Context, m *market.Simulator) error {
+// seed commits the initial set of past closes atomically.
+func (d *Store) seed(ctx context.Context, m *market.Simulator) error {
 	return pgx.BeginFunc(ctx, d.pool, func(tx pgx.Tx) error {
 		var seeded bool
 		if err := tx.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM bars)").Scan(&seeded); err != nil || seeded {
@@ -41,9 +41,9 @@ func (d *Store) persist(ctx context.Context, batches []market.CloseBatch, stream
 			if err != nil {
 				return err
 			}
-			if b.Interval == 86400 {
+			if b.Interval == market.Daily {
 				// History beyond the persisted window is reproducible from the seed.
-				_, err = tx.Exec(ctx, `DELETE FROM bars WHERE (interval_seconds=60 AND stamp<$1) OR (interval_seconds=86400 AND stamp<$2)`, b.At.AddDate(0, 0, -14), b.At.AddDate(-1, -1, 0))
+				_, err = tx.Exec(ctx, `DELETE FROM bars WHERE (interval_seconds=300 AND stamp<$1) OR (interval_seconds=86400 AND stamp<$2)`, b.At.AddDate(0, 0, -14), b.At.AddDate(-1, -1, 0))
 				if err != nil {
 					return err
 				}
@@ -61,6 +61,9 @@ func (d *Store) persist(ctx context.Context, batches []market.CloseBatch, stream
 // Overlay materialized closes on the deterministic history grid. During a
 // consumer outage the simulator supplies gaps and always owns the live tail.
 func (d *Store) ReadCloses(ctx context.Context, h *market.History) error {
+	if !d.ready.Load() {
+		return errPreparing
+	}
 	if len(h.Points) < 2 {
 		return nil
 	}
@@ -70,7 +73,7 @@ func (d *Store) ReadCloses(ctx context.Context, h *market.History) error {
 		times[i] = h.Points[i].Time
 		index[times[i].Unix()] = i
 	}
-	rows, err := d.pool.Query(ctx, `SELECT stamp,price_minor FROM bars WHERE symbol=$1 AND interval_seconds IN (60,86400) AND stamp=ANY($2::timestamptz[])`, h.Symbol, times)
+	rows, err := d.pool.Query(ctx, `SELECT stamp,price_minor FROM bars WHERE symbol=$1 AND interval_seconds IN (300,86400) AND stamp=ANY($2::timestamptz[])`, h.Symbol, times)
 	if err != nil {
 		return err
 	}

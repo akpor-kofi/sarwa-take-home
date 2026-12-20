@@ -10,11 +10,17 @@ import (
 )
 
 func (d *Store) Create(ctx context.Context, key watchlist.Credential) error {
+	if !d.ready.Load() {
+		return errPreparing
+	}
 	_, err := d.pool.Exec(ctx, "INSERT INTO installations(credential) VALUES($1)", key[:])
 	return err
 }
 
 func (d *Store) List(ctx context.Context, key watchlist.Credential) ([]watchlist.Entry, error) {
+	if !d.ready.Load() {
+		return nil, errPreparing
+	}
 	entries := []watchlist.Entry{}
 	var ok bool
 	if err := d.pool.QueryRow(ctx, "SELECT true FROM installations WHERE credential=$1", key[:]).Scan(&ok); errors.Is(err, pgx.ErrNoRows) {
@@ -42,6 +48,9 @@ func (d *Store) List(ctx context.Context, key watchlist.Credential) ([]watchlist
 
 func (d *Store) Save(ctx context.Context, key watchlist.Credential, e watchlist.Entry) (watchlist.Entry, error) {
 	var saved watchlist.Entry
+	if !d.ready.Load() {
+		return saved, errPreparing
+	}
 	err := d.pool.QueryRow(ctx, `
  INSERT INTO watchlist AS w (credential,symbol,revision,reference_price_minor,added_at,active)
  SELECT credential,$2,$3,$4,$5,$6 FROM installations WHERE credential=$1

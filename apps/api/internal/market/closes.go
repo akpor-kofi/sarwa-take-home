@@ -2,7 +2,12 @@ package market
 
 import "time"
 
-// One close per instrument per minute. Quotes go straight to the live gateway
+const (
+	FiveMinutes = 300
+	Daily       = 86400
+)
+
+// One close per instrument per interval. Quotes go straight to the live gateway
 // so a paused history consumer never holds up a subscriber.
 type CloseBatch struct {
 	At       time.Time      `json:"at"`
@@ -10,10 +15,10 @@ type CloseBatch struct {
 	Prices   map[string]int `json:"prices"`
 }
 
-func (m *Simulator) closes(day time.Time, sec, interval int) CloseBatch {
-	b := CloseBatch{day.Add(time.Duration(sec) * time.Second), interval, make(map[string]int, len(m.symbols))}
+func (m *Simulator) closes(at time.Time, interval int) CloseBatch {
+	b := CloseBatch{at, interval, make(map[string]int, len(m.symbols))}
 	for symbol, a := range m.instruments {
-		b.Prices[symbol] = a.session(day).price(sec)
+		b.Prices[symbol] = a.price(at)
 	}
 	return b
 }
@@ -25,48 +30,31 @@ type Bar struct {
 	Price    int
 }
 
-// SeedBars visits completed observations for the first hundred instruments.
+// SeedBars visits past closes for the first hundred instruments.
 func (m *Simulator) SeedBars(now time.Time, yield func(Bar)) {
-	day, elapsed := m.clock(now)
-	dates := dailyDates(day, "", day.AddDate(-1, -1, 0))
-
-	for i, d := range dates {
-		for _, symbol := range m.symbols[:min(len(m.symbols), 100)] {
-			session := m.instruments[symbol].session(d)
-			end := session.duration
-			if d.Equal(day) {
-				end = elapsed
-			} else {
-				yield(Bar{symbol, 86400, d.Add(time.Duration(end) * time.Second), session.end})
-			}
-			if i >= len(dates)-5 {
-				for sec := 0; sec <= end; sec += 60 {
-					yield(Bar{symbol, 60, d.Add(time.Duration(sec) * time.Second), session.price(sec)})
-				}
-			}
+	end := now.Add(time.Second)
+	recent := grid(now.AddDate(0, 0, -7), end, FiveMinutes)
+	daily := closesBetween(now.AddDate(-1, -1, 0), end)
+	for _, symbol := range m.symbols[:min(len(m.symbols), 100)] {
+		a := m.instruments[symbol]
+		for _, t := range recent {
+			yield(Bar{symbol, FiveMinutes, t, a.price(t)})
+		}
+		for _, t := range daily {
+			yield(Bar{symbol, Daily, t, a.price(t)})
 		}
 	}
 }
 
-// NextCloses advances one simulated minute, skipping closed sessions.
+// NextCloses returns the closes that follow cursor, or nil until the market reaches them.
 func (m *Simulator) NextCloses(cursor time.Time) []CloseBatch {
-	cursor = cursor.In(eastern)
-	day := time.Date(cursor.Year(), cursor.Month(), cursor.Day(), 9, 30, 0, 0, eastern)
-	sec := int(cursor.Sub(day).Seconds()) + 60
-	if sec > minutes(day)*60 {
-		day = nextDay(day, 1)
-		sec = 0
-	}
-	next := day.Add(time.Duration(sec) * time.Second)
-	latest := (*m.latest.Load())[m.symbols[0]]
-
-	if next.After(latest.At) {
+	next := time.Unix((cursor.Unix()/FiveMinutes+1)*FiveMinutes, 0).In(eastern)
+	if next.After((*m.latest.Load())[m.symbols[0]].At) {
 		return nil
 	}
-	batch := []CloseBatch{m.closes(day, sec, 60)}
-	if sec == minutes(day)*60 {
-		batch = append(batch, m.closes(day, sec, 86400))
+	batch := []CloseBatch{m.closes(next, FiveMinutes)}
+	if lastClose(next).Equal(next) {
+		batch = append(batch, m.closes(next, Daily))
 	}
-
 	return batch
 }

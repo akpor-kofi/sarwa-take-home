@@ -145,9 +145,12 @@ func (s *server) history(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.archive != nil {
-		if err := s.archive.ReadCloses(r.Context(), &h); err != nil {
-			unavailable(w, "read closes", err)
-			return
+		// Archived closes match the generated ones, so a slow or missing database
+		// must not cost the reader their chart.
+		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+		defer cancel()
+		if err := s.archive.ReadCloses(ctx, &h); err != nil {
+			slog.Warn("serving generated history", "error", err)
 		}
 	}
 	reply(w, 200, h)
