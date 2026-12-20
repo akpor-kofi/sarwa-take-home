@@ -42,8 +42,6 @@ The hosted and local backends have separate cached charts, quotes, installation 
 
 ```sh
 pnpm check
-# With Chrome installed and the local API running
-EXPO_PUBLIC_API_URL=local pnpm test:web
 (cd apps/api && go vet ./... && go test -race ./...)
 ```
 

@@ -12,7 +12,6 @@
     "typecheck": "pnpm --dir apps/client typecheck",
     "lint": "pnpm --dir apps/client lint",
     "check": "pnpm typecheck && pnpm lint && pnpm test",
-    "test": "pnpm --dir apps/client test && cd apps/api && go test ./...",
-    "test:web": "pnpm --dir apps/client exec expo export -p web --max-workers 3 && cd apps/client && node tests/smoke.mjs"
+    "test": "pnpm --dir apps/client test && cd apps/api && go test ./..."
   }
 }

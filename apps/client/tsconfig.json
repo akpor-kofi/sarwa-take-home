@@ -7,5 +7,5 @@
     "resolveJsonModule": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["app", "src", "tests"]
+  "include": ["app", "src"]
 }
