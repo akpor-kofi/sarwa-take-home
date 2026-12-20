@@ -92,6 +92,7 @@ export const StockList = memo(function StockList({
         onViewableItemsChanged={onViewable}
         viewabilityConfig={viewability}
         recycleItems
+        drawDistance={ROW * 6}
         estimatedItemSize={ROW}
         getFixedItemSize={rowHeight}
         keyboardShouldPersistTaps="handled"
