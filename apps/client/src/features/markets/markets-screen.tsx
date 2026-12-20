@@ -7,7 +7,7 @@ import Animated, {
   useDerivedValue,
   useSharedValue,
 } from 'react-native-reanimated';
-import { useRouter } from 'expo-router';
+import { useNavigation, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useHasWatchQuotes } from '@/shared/hooks/use-market';
 import { usePreference } from '@/shared/hooks/use-preference';
@@ -35,6 +35,7 @@ const CAPSULE_TOP = 68;
 export function MarketsScreen() {
   const t = useTheme();
   const router = useRouter();
+  const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();
   const [width, setWidth] = useState(
@@ -72,9 +73,11 @@ export function MarketsScreen() {
     (symbol: string) => {
       // On web a drag can end in a click on the row it started from.
       if (progress.get() % 1) return;
-      router.push({ pathname: '/stocks/[symbol]', params: { symbol } });
+      // A second quick tap lands while the stock is still sliding in.
+      if (!navigation.isFocused()) return;
+      router.navigate({ pathname: '/stocks/[symbol]', params: { symbol } });
     },
-    [router, progress],
+    [router, navigation, progress],
   );
 
   const top = Platform.OS === 'web' ? 44 : insets.top;
