@@ -1,0 +1,4 @@
+interface:
+  display_name: 'React Native Profiling'
+  short_description: 'Measure, diagnose, fix, and re-profile RN client flows'
+  default_prompt: 'Use $rn-profiling to measure the client flows in my prompt, identify the bottlenecks, and iterate on fixes until the agreed performance targets are met.'
