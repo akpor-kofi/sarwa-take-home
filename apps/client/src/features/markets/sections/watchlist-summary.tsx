@@ -9,6 +9,7 @@ import { Check, ChevronDown, ChevronUp } from 'lucide-react-native';
 import { useTheme } from '@/shared/ui';
 import type { watchlistSummary, WatchPeriod } from '../model/watchlist-summary';
 import { styles, CAPSULE_LIFT } from '../styles';
+import { duration } from '@/shared/ui/foundations';
 
 interface Position {
   top: number;
@@ -22,7 +23,6 @@ interface SummaryProps extends Position {
 export function WatchlistSummary({ summary, menu, onToggle, top, collapse }: SummaryProps) {
   const { up, down, flat, summaryLabel, periodLabel } = summary;
   const t = useTheme();
-  const emphasis = t.dark ? '#A6E8C8' : '#085642';
   const periodStyle = useAnimatedStyle(() => ({ top: top + 117 - CAPSULE_LIFT * collapse.value }));
   const barsStyle = useAnimatedStyle(() => ({ top: top + 161 - CAPSULE_LIFT * collapse.value }));
   return (
@@ -39,7 +39,7 @@ export function WatchlistSummary({ summary, menu, onToggle, top, collapse }: Sum
             numberOfLines={1}
             adjustsFontSizeToFit
             maxFontSizeMultiplier={1.15}
-            style={[styles.breadth, { color: t.dark ? '#B8C4BF' : '#45534C' }]}
+            style={[styles.breadth, { color: t.summaryText }]}
           >
             {summaryLabel}
           </Text>
@@ -47,14 +47,14 @@ export function WatchlistSummary({ summary, menu, onToggle, top, collapse }: Sum
             numberOfLines={1}
             adjustsFontSizeToFit
             maxFontSizeMultiplier={1.15}
-            style={[styles.breadth, styles.breadthPeriod, { color: emphasis }]}
+            style={[styles.breadth, styles.breadthPeriod, { color: t.emphasis }]}
           >
             {periodLabel}
           </Text>
           {menu ? (
-            <ChevronUp size={16} color={emphasis} />
+            <ChevronUp size={16} color={t.emphasis} />
           ) : (
-            <ChevronDown size={16} color={emphasis} />
+            <ChevronDown size={16} color={t.emphasis} />
           )}
         </Pressable>
       </Animated.View>
@@ -73,22 +73,21 @@ interface MenuProps extends Position {
 }
 export function PeriodMenu({ period, setPeriod, onClose, top, collapse }: MenuProps) {
   const t = useTheme();
-  const chosen = t.dark ? '#B2EED1' : '#073E32';
   const menuStyle = useAnimatedStyle(() => ({ top: top + 172 - CAPSULE_LIFT * collapse.value }));
   return (
     <>
       <Pressable accessibilityLabel="Close period menu" style={styles.backdrop} onPress={onClose} />
       <Animated.View
-        entering={FadeIn.duration(140)}
-        exiting={FadeOut.duration(100)}
+        entering={FadeIn.duration(duration.menuEnter)}
+        exiting={FadeOut.duration(duration.menuExit)}
         accessibilityRole="menu"
         style={[
           styles.menu,
           {
-            backgroundColor: t.dark ? '#29322E' : '#FFFFFF',
-            borderColor: t.dark ? '#414B46' : '#E8ECE9',
-            shadowColor: t.dark ? '#000000' : '#0F251F',
-            shadowOpacity: t.dark ? 0.44 : 0.15,
+            backgroundColor: t.menu,
+            borderColor: t.menuBorder,
+            shadowColor: t.menuShadow,
+            shadowOpacity: t.menuShadowOpacity,
           },
           menuStyle,
         ]}
@@ -108,13 +107,13 @@ export function PeriodMenu({ period, setPeriod, onClose, top, collapse }: MenuPr
               maxFontSizeMultiplier={1.3}
               style={
                 period === name
-                  ? [styles.optionLabel, styles.optionChosen, { color: chosen }]
+                  ? [styles.optionLabel, styles.optionChosen, { color: t.selection }]
                   : [styles.optionLabel, { color: t.ink }]
               }
             >
               {name === 'today' ? 'Today' : 'Since added'}
             </Text>
-            {period === name && <Check size={19} color={chosen} />}
+            {period === name && <Check size={19} color={t.selection} />}
           </Pressable>
         ))}
         <View style={[styles.menuDivider, { backgroundColor: t.divider }]} />

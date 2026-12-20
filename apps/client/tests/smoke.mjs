@@ -150,7 +150,9 @@ try {
   await text('Watchlist').click();
   await shot('empty');
   assert.equal(await recycled.count(), 0, 'Hidden catalog rows remain accessible');
-  await text('All').click();
+  await page.getByRole('tab', { name: 'Watchlist', selected: true }).waitFor();
+  await text('Browse stocks').click();
+  await page.getByRole('tab', { name: 'All', selected: true }).waitFor();
   await recycled.waitFor();
   const afterTab = await recycled.boundingBox();
   assert.ok(afterTab && Math.abs(afterTab.y - position.y) < 2, 'All lost its scroll position');
