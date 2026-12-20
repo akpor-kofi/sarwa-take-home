@@ -29,7 +29,7 @@ export const useStore = create<State>((set, get) => ({
   hasMore: false,
   status: 'connecting',
   error: null,
-  toggle: (stock) => void ledger.toggle(stock),
+  setSaved: (stock, saved) => void ledger.setSaved(stock, saved),
   refresh: () => {
     if (get().status === 'offline') feed.start();
     void fetchPage(false);

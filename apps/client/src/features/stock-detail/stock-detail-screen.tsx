@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ArrowLeft, Star } from 'lucide-react-native';
@@ -7,6 +8,7 @@ import { useConnecting, useMarket, useStock } from '@/shared/hooks/use-market';
 import { Connecting } from '@/shared/ui/Connecting';
 import { useTheme } from '@/shared/ui';
 import { Placeholder } from './sections/loading';
+import { RemovalSheet } from './sections/removal-sheet';
 import { Quote } from './sections/quote';
 import { DayRange } from './sections/day-range';
 import { bold, styles } from './styles';
@@ -17,8 +19,9 @@ export function StockDetailScreen() {
   const router = useRouter();
   const { stock, loading, retry } = useStock(symbol);
   const connecting = useConnecting();
-  const { watchlist, toggle } = useMarket();
-  const saved = watchlist.some((item) => item.symbol === symbol);
+  const { watchlist, setSaved } = useMarket();
+  const [removing, setRemoving] = useState<string | null>(null);
+  const saved = watchlist.find((item) => item.symbol === symbol);
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const reduced = useReducedMotion();
@@ -50,13 +53,13 @@ export function StockDetailScreen() {
         ) : (
           <Pressable
             accessibilityRole="button"
-            accessibilityState={{ selected: saved }}
+            accessibilityState={{ selected: !!saved }}
             accessibilityLabel={saved ? 'Remove from Watchlist' : 'Add to Watchlist'}
             style={styles.action}
-            onPress={() => toggle(stock)}
+            onPress={() => (saved ? setRemoving(symbol) : setSaved(stock, true))}
           >
             <Animated.View
-              key={String(saved)}
+              key={String(!!saved)}
               entering={reduced || !saved ? undefined : ZoomIn.duration(210)}
             >
               <Star
@@ -69,6 +72,17 @@ export function StockDetailScreen() {
           </Pressable>
         )}
       </View>
+      {stock && saved && removing === symbol && (
+        <RemovalSheet
+          name={stock.name}
+          item={saved}
+          onClose={() => setRemoving(null)}
+          onRemove={() => {
+            setRemoving(null);
+            setSaved(stock, false);
+          }}
+        />
+      )}
       {stock || loading ? (
         <ScrollView contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 28) }}>
           <Quote key={symbol} stock={stock} />

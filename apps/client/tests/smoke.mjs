@@ -165,7 +165,15 @@ try {
   await shot('detail');
   const saved = page.waitForResponse((r) => r.request().method() === 'PUT' && r.ok());
   await byLabel('Add to Watchlist').click();
-  await saved;
+  const entry = (await saved).request().postDataJSON();
+  await byLabel('Remove from Watchlist').click();
+  const prompt = page.getByText('Remove Apple from Watchlist?');
+  await prompt.waitFor();
+  const message = await page.getByText(/You added AAPL/).innerText();
+  assert.ok(message.includes('$' + (entry.referencePriceMinor / 100).toFixed(2)));
+  await shot('confirm-light');
+  await text('Keep on Watchlist').click();
+  await prompt.waitFor({ state: 'hidden' });
   await byLabel('Remove from Watchlist').waitFor();
   await byLabel('Back to Markets').click();
   await page.getByRole('button', { name: /^Apple, .+, in watchlist$/ }).waitFor();
@@ -221,6 +229,11 @@ try {
   // Markets stays mounted behind detail and has its own connection announcement.
   await page.getByRole('button', { name: 'Connecting', exact: true }).waitFor();
   await byLabel('Remove from Watchlist').click();
+  await shot('confirm-dark');
+  await page.keyboard.press('Escape');
+  await text('Remove Netflix').waitFor({ state: 'hidden' });
+  await byLabel('Remove from Watchlist').click();
+  await text('Remove Netflix').click();
   await byLabel('Add to Watchlist').waitFor();
   await page.unroute('**/v1/**');
   const removed = page.waitForResponse(

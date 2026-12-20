@@ -46,6 +46,7 @@ export async function checkOffline(browser, origin) {
     await page.reload();
     await button('Remove from Watchlist').waitFor();
     await button('Remove from Watchlist').click();
+    await button('Remove Apple').click();
     await button('Add to Watchlist').waitFor();
     await connecting.click();
     await button('Retry now').waitFor();

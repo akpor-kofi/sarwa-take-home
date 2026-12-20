@@ -71,7 +71,7 @@ test('an offline save survives restart with the observed price and time', async 
     return entry;
   });
   const a = f.create();
-  await a.toggle(apple);
+  await a.setSaved(apple, true);
   await setImmediate();
   a.pause();
   const b = f.create();
@@ -95,14 +95,14 @@ test('an offline save reversed after restart uploads only the removal', async ()
     return entry;
   });
   const first = f.create();
-  await first.toggle(apple);
+  await first.setSaved(apple, true);
   await setImmediate();
   first.pause();
 
   const restored = f.create();
   await restored.restore();
   assert.equal(f.members()[0].symbol, apple.symbol);
-  await restored.toggle(apple);
+  await Promise.all([restored.setSaved(apple, false), restored.setSaved(apple, false)]);
   await setImmediate();
   assert.deepEqual(f.members(), []);
 
@@ -128,14 +128,16 @@ test('delayed acknowledgement keeps newer intent and compacts unsent changes', a
     return item;
   });
   const a = f.create();
-  await a.toggle(apple);
+  await a.setSaved(apple, true);
   await setImmediate();
-  await a.toggle(apple);
-  await a.toggle({ ...apple, priceMinor: 22100 });
+  await a.setSaved(apple, false);
+  const later = { ...apple, priceMinor: 22100, quotedAt: '2026-12-21T15:00:00Z' };
+  await a.setSaved(later, true);
   finish();
   await setImmediate();
   assert.deepEqual(sent, [1, 3]);
-  assert.equal(f.members()[0].referencePriceMinor, 22100);
+  assert.equal(f.members()[0].referencePriceMinor, later.priceMinor);
+  assert.equal(f.members()[0].addedAt, later.quotedAt);
   a.pause();
 });
 
@@ -145,8 +147,8 @@ test('permanent rejection rolls back only its own symbol', async () => {
     return item;
   });
   const a = f.create();
-  await a.toggle(apple);
-  await a.toggle({ ...apple, symbol: 'TSLA' });
+  await a.setSaved(apple, true);
+  await a.setSaved({ ...apple, symbol: 'TSLA' }, true);
   await setImmediate();
   assert.deepEqual(
     f.members().map((item) => item.symbol),
@@ -161,7 +163,7 @@ test('storage failure publishes no unsaved favourite', async () => {
   f.disk.write = async () => {
     throw Error('disk full');
   };
-  await f.create().toggle(apple);
+  await f.create().setSaved(apple, true);
   assert.deepEqual(f.members(), []);
   assert.equal(f.errors.length, 1);
 });
@@ -173,7 +175,7 @@ test('a reset demo server receives existing favourites with a fresh installation
     return item;
   });
   const first = f.create();
-  await first.toggle(apple);
+  await first.setSaved(apple, true);
   await setImmediate();
   first.pause();
   const next = f.create();
@@ -192,16 +194,16 @@ test('a reset demo server receives existing favourites with a fresh installation
   assert.equal(f.members()[0].symbol, apple.symbol);
 });
 
-test('a tap during restore follows the saved membership', async () => {
+test('a save during restore cannot remove a stock without confirmation', async () => {
   const f = fixture(async (_, entry) => entry);
   const first = f.create();
-  await first.toggle(apple);
+  await first.setSaved(apple, true);
   await setImmediate();
   first.pause();
   const second = f.create();
-  await Promise.all([second.restore(), second.toggle(apple)]);
+  await Promise.all([second.restore(), second.setSaved(apple, true)]);
   await setImmediate();
-  assert.equal(f.members().length, 0);
+  assert.equal(f.members().length, 1);
   second.pause();
 });
 test('a restored credential rebases a pending save above an older server removal', async () => {
@@ -222,7 +224,7 @@ test('a restored credential rebases a pending save above an older server removal
     ],
   });
   const ledger = f.create();
-  await ledger.toggle(apple);
+  await ledger.setSaved(apple, true);
   await setImmediate();
   assert.equal(sent[0].revision, 10);
   assert.equal(f.members()[0].symbol, 'AAPL');

@@ -71,9 +71,12 @@ export class Watchlist {
     return operation;
   }
 
-  toggle(stock: Stock) {
+  setSaved(stock: Stock, saved: boolean) {
     return this.commit((rows) => {
       const previous = rows[stock.symbol];
+      // A second tap or a late restore must never reverse the requested action.
+      const current = previous?.pending ?? previous?.confirmed;
+      if (!!current?.active === saved) return;
       rows[stock.symbol] = {
         confirmed: previous?.confirmed,
         pending: nextEntry(previous, stock),

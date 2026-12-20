@@ -41,7 +41,7 @@ export interface Market {
   error: string | null;
   loadMore: () => void;
   refresh: () => void;
-  toggle: (stock: Stock) => void;
+  setSaved: (stock: Stock, saved: boolean) => void;
   setVisible: (symbols: string[]) => void;
   setSearch: (query: string) => void;
 }
