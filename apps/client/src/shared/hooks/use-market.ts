@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { client } from '../data/query';
-import { useEffect, useState } from 'react';
+import { useIsFocused } from 'expo-router';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { fetchStock, observe, start, useStore } from '../data/state';
 import { matches, searchLabel, searchTerms } from '../data/search';
@@ -40,8 +41,19 @@ export function useStock(symbol: string) {
   };
 }
 
+const ignore = () => () => {};
+
+// Markets stays mounted behind an open stock. Stop following prices while it is
+// covered, then catch up on return.
+function useLive<T>(select: (state: ReturnType<typeof useStore.getState>) => T) {
+  const focused = useIsFocused();
+  return useSyncExternalStore(focused ? useStore.subscribe : ignore, () =>
+    select(useStore.getState()),
+  );
+}
+
 export function useQuote(symbol: string) {
-  return useStore((state) => state.quotes[symbol]);
+  return useLive((state) => state.quotes[symbol]);
 }
 
 export function useConnecting() {
@@ -60,7 +72,7 @@ export function useConnecting() {
 
 // Live quotes for saved stocks. Subscribe where they are drawn, since every tick re-renders.
 export function useWatchStocks() {
-  return useStore(
+  return useLive(
     useShallow(({ quotes, watchlist }) =>
       watchlist.map((item) => quotes[item.symbol]).filter(Boolean),
     ),

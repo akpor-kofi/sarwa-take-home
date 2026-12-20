@@ -65,6 +65,19 @@ The Markets screen used to read the saved stocks’ live prices and pass them do
 
 Figures are medians of [three runs per version](watchlist-render-runs.csv) with ten saved stocks, using React Profiler in a development build (Expo Go, iPhone 17 Pro simulator, iOS 26.2). Render time fell 22%, or about 7 ms per second. Switching tabs took about as long as before. I excluded and replaced one run because the tab changed partway through.
 
+### Why was a hidden screen still working?
+
+Opening a stock keeps Markets mounted behind it, so going back is instant and the list keeps its place. Its rows were still following prices, which cost more than the stock screen itself. [Price subscriptions](../apps/client/src/shared/hooks/use-market.ts) now pause on a covered screen and read the latest quote on return. The period buttons are memoized, so scrubbing the chart no longer redraws them.
+
+| React render time | Before | After |
+| --- | ---: | ---: |
+| Stock open for 60 seconds, both screens | 1,271 ms | 531 ms |
+| of which the hidden list | 895 ms | 0 ms |
+| Chart scrub, 120 steps | 508 ms | 347 ms |
+| First 2.5 seconds after going back | 34 ms | 56 ms |
+
+These are medians of [three runs per version](detail-render-runs.csv) in the same setup as the tab measurements. The detail screen’s own time rose from 364 to 531 ms with the same number of renders. I haven’t established why. Going back costs slightly more because the rows catch up together. A [browser test](../apps/client/tests/prices.mjs) checks that they pause and then show the newest price.
+
 ### Post-submission follow-up · Search with partial data
 
 Typing `Apple AAPL` used to show Apple briefly, then lose it when the server answered. The client searched name first and the API searched ticker first. The [client](../apps/client/src/shared/data/search.ts) and [Go API](../apps/api/internal/market/snapshot.go) now require every word to match somewhere in the ticker or company name, in either order.

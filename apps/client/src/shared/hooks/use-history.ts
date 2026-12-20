@@ -5,13 +5,14 @@ import { marketDay, withQuote } from '../data/series';
 import { history } from '../data/api';
 import { useStore } from '../data/state';
 import * as storage from '../data/storage';
+import { useQuote } from './use-market';
 import type { History, Period } from '../data/types';
 import { createHistoryCache } from '../data/historyCache';
 
 const cache = createHistoryCache(storage);
 
 export function useHistory(symbol: string, period: Period, since?: string) {
-  const quote = useStore((s) => s.quotes[symbol]);
+  const quote = useQuote(symbol);
   const status = useStore((s) => s.status);
   const key = ['bars', symbol, period, since].join('/');
   const [cached, setCached] = useState<{ key: string; data: History }>();

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Text, View, useWindowDimensions } from 'react-native';
 import { PeriodSelector } from './period-selector';
 import type { Period, Point, Stock } from '@/shared/data/types';
@@ -33,10 +33,10 @@ export function Quote({ stock }: { stock?: Stock }) {
   const headline = money(price);
   const waitingForReturn = !stock || (loading && period !== '1D');
   const hasChart = points.length > 0 || (period === '1D' && !!stock?.sparkline.length);
-  function changePeriod(next: Period) {
+  const changePeriod = useCallback((next: Period) => {
     setPicked(null);
     setPeriod(next);
-  }
+  }, []);
   function renderChart() {
     if (!stock) return <HistoryLoading />;
     if (hasChart) {

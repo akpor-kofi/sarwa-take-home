@@ -1,0 +1,7 @@
+run,version,open_hidden_list_ms,open_detail_ms,open_hidden_row_renders,scrub_total_ms,scrub_period_selector_renders,return_ms,return_row_renders
+1,before,870.1,330.2,250,507.4,122,50.7,15
+2,after,0,566.2,0,363.2,0,52.2,29
+3,before,895.1,379.0,250,509.6,122,34.1,12
+4,after,0,445.3,0,347.2,0,56.3,29
+5,after,0,530.7,0,336.7,0,74.4,40
+6,before,906.9,363.8,250,494.8,122,32.1,6

@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { LinearTransition, useReducedMotion } from 'react-native-reanimated';
 import type { Period } from '@/shared/data/types';
@@ -10,7 +11,9 @@ const pillPercent = 17;
 const step = (100 - pillPercent) / (options.length - 1);
 
 type Props = { value: Period; onChange: (period: Period) => void };
-export function PeriodSelector({ value, onChange }: Props) {
+
+// Prices and chart scrubbing re-render the quote, but never change the period.
+export const PeriodSelector = memo(function PeriodSelector({ value, onChange }: Props) {
   const t = useTheme();
   const reduced = useReducedMotion();
   return (
@@ -51,7 +54,8 @@ export function PeriodSelector({ value, onChange }: Props) {
       })}
     </View>
   );
-}
+});
+
 const styles = StyleSheet.create({
   periods: {
     marginHorizontal: layout.gutter,

@@ -60,6 +60,13 @@ export async function checkPrices(browser, origin) {
     await page.getByLabel('Historical prices').waitFor();
     const headline = await update(22554, '$225.54', page);
     assert.equal(await update(22551, '$225.51', page), headline);
+
+    // The covered list ignores those prices, then catches up on return.
+    const covered = page.locator('[aria-label^="Apple, "]').first();
+    assert.match(await covered.getAttribute('aria-label'), /\$1,000\.00/);
+    await page.getByRole('button', { name: 'Back to Markets' }).click();
+    await page.getByRole('button', { name: /^Apple, \$225\.51/ }).waitFor();
+    await update(22600, '$226.00', row);
   } finally {
     await page.close();
   }
