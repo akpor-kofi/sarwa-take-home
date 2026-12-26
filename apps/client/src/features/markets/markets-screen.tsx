@@ -1,5 +1,5 @@
-import { useCallback, useState, type ReactElement } from 'react';
-import { Platform, Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { useCallback, useState } from 'react';
+import { Platform, Text, View, useWindowDimensions } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useDerivedValue,
@@ -8,13 +8,10 @@ import Animated, {
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/shared/ui';
-import { Unavailable } from '@/shared/ui/Unavailable';
-import { Trace } from '@/shared/ui/Trace';
 import { useMarkets, type Tab } from './hooks/use-markets';
-import { EmptyWatchlist } from './sections/empty-watchlist';
 import { MarketSearch } from './sections/market-search';
+import { catalogFooter, EmptyList } from './sections/list-states';
 import { StockList } from './sections/stock-list';
-import { Skeletons } from './sections/stock-row';
 import { WatchlistSummary, PeriodMenu } from './sections/watchlist-summary';
 import { styles, CAPSULE_LIFT } from './styles';
 import { SegmentedControl } from '@/shared/ui/SegmentedControl';
@@ -63,11 +60,12 @@ export function MarketsScreen() {
     Math.min(Math.max((tab === 'all' ? scrollY.value : watchY.value) / COLLAPSE_SCROLL, 0), 1),
   );
 
-  const { setVisible, loadMore, refresh } = market;
+  const { setVisible, loadMore } = market;
   const headerHeight = summary ? HEADER_WATCHLIST : HEADER_ALL;
 
   const choose = (next: Tab) => {
     if (next === tab) return;
+
     setMenu(false);
     watchY.value = 0;
     selectTab(next);
@@ -85,55 +83,9 @@ export function MarketsScreen() {
   const capsuleStyle = useAnimatedStyle(() => ({
     top: top + CAPSULE_TOP - CAPSULE_LIFT * collapse.value,
   }));
-  const emphasis = t.dark ? '#A6E8C8' : '#085642';
-
   const unavailable =
     tab === 'all' && !term && !market.symbols.length && !!market.error && !market.loading;
-  let empty: ReactElement | undefined;
-  if (emptyWatchlist) empty = <EmptyWatchlist onBrowse={() => choose('all')} />;
-  else if (tab === 'watchlist' && !term)
-    empty = <Skeletons count={Math.min(market.watchlist.length, 8)} />;
-  else if (tab === 'all' && market.loading) empty = <Skeletons />;
-  else if (unavailable)
-    empty = <Unavailable retry={refresh} offline={market.status !== 'online'} />;
-  else if (tab === 'all' && market.error)
-    empty = (
-      <View style={styles.notice}>
-        <Text style={[styles.noticeText, { color: t.muted }]}>{market.error}</Text>
-        <Pressable accessibilityRole="button" onPress={refresh} hitSlop={12}>
-          <Text style={[styles.retry, { color: emphasis }]}>Try again</Text>
-        </Pressable>
-      </View>
-    );
-  else if (term)
-    empty = (
-      <View style={styles.notice}>
-        <Text style={[styles.noticeText, { color: t.muted }]}>
-          No stocks match “{query.trim()}”
-        </Text>
-      </View>
-    );
-
-  const footer = market.loadingMore ? (
-    <Trace />
-  ) : market.savedResults && market.symbols.length > 0 ? (
-    <Pressable
-      accessibilityRole="button"
-      onPress={refresh}
-      style={{ width, alignItems: 'center', padding: 18, gap: 4 }}
-    >
-      <Text style={[styles.noticeText, { color: t.muted }]}>Showing saved matches</Text>
-      <Text style={[styles.retry, { color: emphasis }]}>Try again</Text>
-    </Pressable>
-  ) : market.error && market.symbols.length && market.hasMore ? (
-    <Pressable
-      accessibilityRole="button"
-      onPress={loadMore}
-      style={{ width, alignItems: 'center', padding: 18, gap: 4 }}
-    >
-      <Text style={[styles.retry, { color: emphasis }]}>Retry loading more</Text>
-    </Pressable>
-  ) : undefined;
+  const empty = <EmptyList market={market} tab={tab} term={term} onBrowse={() => choose('all')} />;
 
   return (
     <View
@@ -164,7 +116,7 @@ export function MarketsScreen() {
         open={open}
         setVisible={setVisible}
         loadMore={market.hasMore ? loadMore : undefined}
-        footer={footer}
+        footer={catalogFooter(market, width)}
         empty={tab === 'all' && !market.symbols.length ? empty : undefined}
       />
 
