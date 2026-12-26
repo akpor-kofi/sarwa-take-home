@@ -11,6 +11,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { useTheme } from './theme';
+import { duration } from './foundations';
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
@@ -29,7 +30,7 @@ export function Trace({ label = 'Loading more stocks' }: { label?: string }) {
       return;
     }
     travel.value = withRepeat(
-      withTiming(1, { duration: 1100, easing: Easing.inOut(Easing.cubic) }),
+      withTiming(1, { duration: duration.trace, easing: Easing.inOut(Easing.cubic) }),
       -1,
     );
     return () => cancelAnimation(travel);
@@ -48,7 +49,7 @@ export function Trace({ label = 'Loading more stocks' }: { label?: string }) {
         <Path
           d={TRACE}
           fill="none"
-          stroke={t.dark ? '#303C37' : '#DFE7E2'}
+          stroke={t.traceTrack}
           strokeWidth={2.7}
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -56,7 +57,7 @@ export function Trace({ label = 'Loading more stocks' }: { label?: string }) {
         <AnimatedPath
           d={TRACE}
           fill="none"
-          stroke={t.dark ? '#78DCB4' : '#007954'}
+          stroke={t.traceStroke}
           strokeWidth={2.7}
           strokeLinecap="round"
           strokeLinejoin="round"
