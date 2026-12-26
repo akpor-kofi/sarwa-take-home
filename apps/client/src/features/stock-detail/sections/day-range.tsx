@@ -3,8 +3,9 @@ import type { Stock } from '@/shared/data/types';
 import { money } from '@/shared/format/money';
 import { useTheme } from '@/shared/ui';
 import { position } from '../model/measurements';
-import { bold, medium, regular, styles } from '../styles';
+import { styles } from '../styles';
 import { Placeholder } from './loading';
+import { font, space, typography } from '@/shared/ui/foundations';
 
 export function DayRange({ stock: s }: { stock?: Stock }) {
   const t = useTheme();
@@ -19,7 +20,7 @@ export function DayRange({ stock: s }: { stock?: Stock }) {
       <Text
         style={{
           color: t.ink,
-          fontFamily: bold,
+          fontFamily: font.semibold,
           fontSize: 18,
           letterSpacing: -0.5,
           lineHeight: 32,
@@ -27,7 +28,7 @@ export function DayRange({ stock: s }: { stock?: Stock }) {
       >
         Day range
       </Text>
-      <View style={[styles.row, { marginTop: 12 }]}>
+      <View style={[styles.row, { marginTop: space.md }]}>
         {[s?.lowMinor, s?.highMinor].map((v, i) =>
           v === undefined ? (
             <View key={i} style={{ height: 24, justifyContent: 'center' }}>
@@ -37,7 +38,7 @@ export function DayRange({ stock: s }: { stock?: Stock }) {
             <Text
               key={i}
               maxFontSizeMultiplier={1.3}
-              style={{ color: t.ink, fontFamily: medium, fontSize: 15, lineHeight: 24 }}
+              style={{ color: t.ink, fontFamily: font.medium, fontSize: 15, lineHeight: 24 }}
             >
               {money(v)}
             </Text>
@@ -46,10 +47,10 @@ export function DayRange({ stock: s }: { stock?: Stock }) {
       </View>
       <View
         style={{
-          marginTop: 12,
+          marginTop: space.md,
           height: 4,
           borderRadius: 2,
-          backgroundColor: t.dark ? '#222B27' : '#F0F3F0',
+          backgroundColor: t.subtleSurface,
         }}
       >
         {s && (
@@ -68,10 +69,7 @@ export function DayRange({ stock: s }: { stock?: Stock }) {
       <View style={[styles.row, { marginTop: 27 }]}>
         {[s?.openMinor, s?.previousCloseMinor].map((v, i) => (
           <View key={i} style={{ alignItems: i ? 'flex-end' : 'flex-start' }}>
-            <Text
-              maxFontSizeMultiplier={1.3}
-              style={{ color: t.muted, fontFamily: regular, fontSize: 13, lineHeight: 22 }}
-            >
+            <Text maxFontSizeMultiplier={1.3} style={{ color: t.muted, ...typography.caption }}>
               {i ? 'Previous close' : 'Open'}
             </Text>
             {v === undefined ? (
@@ -81,7 +79,7 @@ export function DayRange({ stock: s }: { stock?: Stock }) {
             ) : (
               <Text
                 maxFontSizeMultiplier={1.3}
-                style={{ color: t.ink, fontFamily: medium, fontSize: 17, lineHeight: 26 }}
+                style={{ color: t.ink, fontFamily: font.medium, fontSize: 17, lineHeight: 26 }}
               >
                 {money(v)}
               </Text>

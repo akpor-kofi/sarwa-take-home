@@ -11,7 +11,8 @@ import { Placeholder } from './sections/loading';
 import { RemovalSheet } from './sections/removal-sheet';
 import { Quote } from './sections/quote';
 import { DayRange } from './sections/day-range';
-import { bold, styles } from './styles';
+import { styles } from './styles';
+import { duration, fixed, typography } from '@/shared/ui/foundations';
 
 export function StockDetailScreen() {
   const params = useLocalSearchParams<{ symbol: string }>();
@@ -43,7 +44,7 @@ export function StockDetailScreen() {
             accessibilityRole="header"
             numberOfLines={1}
             maxFontSizeMultiplier={1.3}
-            style={{ color: t.ink, fontFamily: bold, fontSize: 17, letterSpacing: -0.4 }}
+            style={{ color: t.ink, ...typography.navigationTitle }}
           >
             {symbol}
           </Text>
@@ -60,13 +61,13 @@ export function StockDetailScreen() {
           >
             <Animated.View
               key={String(!!saved)}
-              entering={reduced || !saved ? undefined : ZoomIn.duration(210)}
+              entering={reduced || !saved ? undefined : ZoomIn.duration(duration.star)}
             >
               <Star
                 size={23}
                 strokeWidth={1.8}
-                color={saved ? '#D99B27' : t.ink}
-                fill={saved ? '#D99B27' : 'transparent'}
+                color={saved ? fixed.star : t.ink}
+                fill={saved ? fixed.star : 'transparent'}
               />
             </Animated.View>
           </Pressable>
