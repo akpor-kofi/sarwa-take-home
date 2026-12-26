@@ -4,7 +4,6 @@ import Animated, {
   useAnimatedStyle,
   useDerivedValue,
   useSharedValue,
-  withTiming,
 } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,10 +16,16 @@ import { MarketSearch } from './sections/market-search';
 import { StockList } from './sections/stock-list';
 import { Skeletons } from './sections/stock-row';
 import { WatchlistSummary, PeriodMenu } from './sections/watchlist-summary';
-import { styles, GUTTER, CAPSULE_LIFT, slide } from './styles';
+import { styles, CAPSULE_LIFT } from './styles';
+import { SegmentedControl } from '@/shared/ui/SegmentedControl';
+import { layout } from '@/shared/ui/foundations';
+
+const tabs = [
+  { value: 'all', label: 'All' },
+  { value: 'watchlist', label: 'Watchlist' },
+] as const;
 
 // Vertical positions are measured from the bottom of the status bar.
-
 const COLLAPSE_SCROLL = 80;
 const CAPSULE_TOP = 68;
 const HEADER_LIFT = 26;
@@ -33,12 +38,11 @@ export function MarketsScreen() {
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();
   const [width, setWidth] = useState(
-    Platform.OS === 'web' ? Math.min(window.width, 520) : window.width,
+    Platform.OS === 'web' ? Math.min(window.width, layout.maxWidth) : window.width,
   );
   const [menu, setMenu] = useState(false);
   const scrollY = useSharedValue(0);
   const watchY = useSharedValue(0);
-  const pill = useSharedValue(0);
 
   const {
     market,
@@ -64,7 +68,6 @@ export function MarketsScreen() {
 
   const choose = (next: Tab) => {
     if (next === tab) return;
-    pill.value = withTiming(next === 'all' ? 0 : 1, slide);
     setMenu(false);
     watchY.value = 0;
     selectTab(next);
@@ -74,7 +77,6 @@ export function MarketsScreen() {
     [router],
   );
 
-  const pillWidth = (width - GUTTER * 2 - 8) / 2;
   const top = Platform.OS === 'web' ? 44 : insets.top;
 
   const headerStyle = useAnimatedStyle(() => ({
@@ -83,11 +85,6 @@ export function MarketsScreen() {
   const capsuleStyle = useAnimatedStyle(() => ({
     top: top + CAPSULE_TOP - CAPSULE_LIFT * collapse.value,
   }));
-  const pillStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: pill.value * pillWidth }],
-  }));
-  const active = t.dark ? '#FFFFFF' : '#073E32';
-  const inactive = t.dark ? '#C0C9C5' : '#56635D';
   const emphasis = t.dark ? '#A6E8C8' : '#085642';
 
   const unavailable =
@@ -184,33 +181,13 @@ export function MarketsScreen() {
             onClose={closeSearch}
           />
         )}
-        <Animated.View
-          accessibilityRole="tablist"
-          style={[styles.capsule, { backgroundColor: t.track }, capsuleStyle]}
-        >
-          <Animated.View
-            style={[styles.pill, { width: pillWidth, backgroundColor: t.selected }, pillStyle]}
+        <Animated.View style={[styles.capsule, capsuleStyle]}>
+          <SegmentedControl
+            options={tabs}
+            value={tab}
+            onChange={choose}
+            width={width - 2 * layout.gutter}
           />
-          {(['all', 'watchlist'] as const).map((name) => (
-            <Pressable
-              key={name}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: tab === name }}
-              onPress={() => choose(name)}
-              style={styles.tab}
-            >
-              <Text
-                maxFontSizeMultiplier={1.3}
-                style={
-                  tab === name
-                    ? [styles.tabLabel, styles.tabActive, { color: active }]
-                    : [styles.tabLabel, { color: inactive }]
-                }
-              >
-                {name === 'all' ? 'All' : 'Watchlist'}
-              </Text>
-            </Pressable>
-          ))}
         </Animated.View>
 
         {summary && (

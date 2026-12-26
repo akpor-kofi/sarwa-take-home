@@ -8,11 +8,14 @@ import Animated, {
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
-import { ArrowLeft, Search, X } from 'lucide-react-native';
+import { ArrowLeft, Search } from 'lucide-react-native';
 import { useConnecting } from '@/shared/hooks/use-market';
 import { Connecting } from '@/shared/ui/Connecting';
 import { useTheme } from '@/shared/ui';
-import { styles, GUTTER, TITLE_SIZE, slide } from '../styles';
+import { SearchInput } from '@/shared/ui/SearchInput';
+import { slide } from '@/shared/ui/slide';
+import { styles } from '../styles';
+import { duration, layout, radius, typography } from '@/shared/ui/foundations';
 
 interface Props {
   width: number;
@@ -23,8 +26,6 @@ interface Props {
   onClose: () => void;
 }
 
-const DOCKED_TITLE_SIZE = 17;
-
 export function MarketSearch({ width, top, collapse, query, onChange, onClose }: Props) {
   const t = useTheme();
   const [searching, setSearching] = useState(false);
@@ -34,7 +35,7 @@ export function MarketSearch({ width, top, collapse, query, onChange, onClose }:
   const connecting = useSharedValue(0);
   const titleWidth = useSharedValue(127);
   useEffect(() => {
-    connecting.value = withTiming(slow ? 1 : 0, { duration: 220 });
+    connecting.value = withTiming(slow ? 1 : 0, { duration: duration.connectionFade });
   }, [slow, connecting]);
 
   // Start the reveal on touch-down, but only focus after a confirmed press.
@@ -65,11 +66,15 @@ export function MarketSearch({ width, top, collapse, query, onChange, onClose }:
   };
   const titleStyle = useAnimatedStyle(() => {
     const p = collapse.value;
-    const scale = interpolate(p, [0, 1], [1, DOCKED_TITLE_SIZE / TITLE_SIZE]);
+    const scale = interpolate(
+      p,
+      [0, 1],
+      [1, typography.navigationTitle.fontSize / typography.screenTitle.fontSize],
+    );
     return {
       opacity: (1 - search.value) * (1 - connecting.value),
       transform: [
-        { translateX: p * (width / 2 - GUTTER - titleWidth.value / 2) },
+        { translateX: p * (width / 2 - layout.gutter - titleWidth.value / 2) },
         { translateY: -13.5 * p - 4 * search.value },
         { scale },
       ],
@@ -82,7 +87,7 @@ export function MarketSearch({ width, top, collapse, query, onChange, onClose }:
   const surfaceStyle = useAnimatedStyle(() => {
     const p = collapse.value;
     const closed = 42 - 6 * p;
-    const height = closed + search.value * (44 - 8 * p - closed);
+    const height = closed + search.value * (layout.controlHeight - 8 * p - closed);
     return {
       height,
       top: top + 34 - 14 * p - height / 2,
@@ -90,7 +95,7 @@ export function MarketSearch({ width, top, collapse, query, onChange, onClose }:
   });
   // Slide a full-width background under a rounded clip. The input never changes width.
   const reveal = useDerivedValue(
-    () => (1 - search.value) * (width - GUTTER * 2 - 42 + 6 * collapse.value),
+    () => (1 - search.value) * (width - layout.gutter * 2 - 42 + 6 * collapse.value),
   );
   const backgroundStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: reveal.value }],
@@ -105,8 +110,6 @@ export function MarketSearch({ width, top, collapse, query, onChange, onClose }:
   const magnifierStyle = useAnimatedStyle(() => ({ opacity: 1 - search.value }));
   const backStyle = useAnimatedStyle(() => ({ opacity: search.value }));
   const fieldStyle = useAnimatedStyle(() => ({ opacity: Math.max(0, search.value * 3 - 2) }));
-  const surface = t.dark ? '#222B27' : '#F0F3F0';
-  const caret = t.dark ? '#6CDBB9' : '#006552';
   return (
     <>
       <Animated.Text
@@ -129,7 +132,7 @@ export function MarketSearch({ width, top, collapse, query, onChange, onClose }:
           pointerEvents="none"
           style={[
             StyleSheet.absoluteFill,
-            { backgroundColor: surface, borderRadius: 22 },
+            { backgroundColor: t.subtleSurface, borderRadius: radius.control },
             backgroundStyle,
           ]}
         />
@@ -141,29 +144,14 @@ export function MarketSearch({ width, top, collapse, query, onChange, onClose }:
             <ArrowLeft size={20} color={t.ink} />
           </Animated.View>
         </Animated.View>
-        <Animated.View
-          pointerEvents={searching ? 'auto' : 'none'}
-          accessibilityElementsHidden={!searching}
-          importantForAccessibility={searching ? 'auto' : 'no-hide-descendants'}
-          style={[styles.field, fieldStyle]}
-        >
-          <TextInput
-            ref={input}
-            tabIndex={searching ? 0 : -1}
-            aria-hidden={!searching}
-            value={query}
-            onChangeText={onChange}
-            placeholder="Search stocks or symbols"
-            placeholderTextColor={t.muted}
-            selectionColor={caret}
-            cursorColor={caret}
-            autoCorrect={false}
-            autoCapitalize="none"
-            returnKeyType="search"
-            accessibilityLabel="Search stocks or symbols"
-            style={[styles.input, { color: t.ink }]}
-          />
-        </Animated.View>
+        <SearchInput
+          ref={input}
+          active={searching}
+          value={query}
+          onChangeText={onChange}
+          placeholder="Search stocks or symbols"
+          fieldStyle={fieldStyle}
+        />
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={searching ? 'Close search' : 'Search'}
@@ -173,17 +161,6 @@ export function MarketSearch({ width, top, collapse, query, onChange, onClose }:
           onPress={searching ? closeSearch : openSearch}
           style={searching ? styles.back : styles.open}
         />
-        {searching && query.length > 0 && (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Clear search"
-            hitSlop={13}
-            onPress={() => onChange('')}
-            style={[styles.clear, { backgroundColor: t.muted }]}
-          >
-            <X size={12} strokeWidth={2.6} color={t.track} />
-          </Pressable>
-        )}
       </Animated.View>
     </>
   );
